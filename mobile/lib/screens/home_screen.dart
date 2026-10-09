@@ -23,37 +23,49 @@ class _ModelStatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (dotColor, label) = switch (state.phase) {
-      ClassifierPhase.loading => (AppColors.charcoal400, 'Loading disease model…'),
-      ClassifierPhase.ready   => (AppColors.emeraldLight, state.status ?? 'Disease model ready'),
+      ClassifierPhase.loading => (AppColors.folderYellow, 'Loading disease model…'),
+      ClassifierPhase.ready   => (AppColors.folderGreen, state.status ?? 'Disease model ready'),
       ClassifierPhase.failed  => (AppColors.danger, 'Disease model failed to load'),
     };
 
-    return Row(
-      children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
+        borderRadius: AppRadii.full,
+        border: Border.all(
+          color: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
+          width: 1.0,
         ),
-        const SizedBox(width: AppSpacing.xs),
-        Expanded(
-          child: Text(
-            label,
-            style: AppTypography.caption.copyWith(
-              color: state.isFailed
-                  ? AppColors.danger
-                  : (isDark ? AppColors.charcoal400 : AppColors.charcoal600),
-              fontWeight: FontWeight.w600,
+        boxShadow: AppColors.cardShadow,
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              label,
+              style: AppTypography.caption.copyWith(
+                color: state.isFailed
+                    ? AppColors.danger
+                    : (isDark ? AppColors.inkSecondaryDark : AppColors.inkSecondary),
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
-        ),
-        if (state.isFailed)
-          TextButton(
-            key: const Key('model-retry-button'),
-            onPressed: onRetry,
-            child: const Text('Retry'),
-          ),
-      ],
+          if (state.isFailed)
+            TextButton(
+              key: const Key('model-retry-button'),
+              onPressed: onRetry,
+              child: const Text('Retry'),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -97,46 +109,109 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final healthRate = stats?.healthRate;
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surface,
+      backgroundColor: isDark ? AppColors.canvasDark : AppColors.canvas,
       body: CustomScrollView(
         slivers: [
-          // ── Atmospheric Header ───────────────────────────────────────────
+          // ── Tactile Editorial Header ─────────────────────────────────────
           SliverAppBar(
             pinned: true,
-            expandedHeight: 120,
-            backgroundColor: AppColors.forestDark,
-            foregroundColor: Colors.white,
+            expandedHeight: 110,
+            backgroundColor: isDark ? AppColors.canvasDark : AppColors.canvas,
+            foregroundColor: isDark ? AppColors.inkPrimaryDark : AppColors.inkPrimary,
             elevation: 0,
+            scrolledUnderElevation: 0,
             actions: [
-              IconButton(
-                icon: const Icon(Icons.map_outlined, color: Colors.white),
-                tooltip: 'Geospatial Farm Map',
-                onPressed: () => context.push('/map'),
+              Container(
+                margin: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  color: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
+                    width: 1.0,
+                  ),
+                  boxShadow: AppColors.cardShadow,
+                ),
+                child: IconButton(
+                  icon: Icon(
+                    Icons.map_rounded,
+                    color: isDark ? AppColors.inkPrimaryDark : AppColors.inkPrimary,
+                    size: 20,
+                  ),
+                  tooltip: 'Geospatial Farm Map',
+                  onPressed: () => context.push('/map'),
+                ),
               ),
-              IconButton(
-                icon: const Icon(Icons.document_scanner_outlined, color: Colors.white),
-                tooltip: 'Seed Label OCR',
-                onPressed: () => context.push('/ocr'),
+              const SizedBox(width: 8),
+              Container(
+                margin: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  color: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
+                    width: 1.0,
+                  ),
+                  boxShadow: AppColors.cardShadow,
+                ),
+                child: IconButton(
+                  icon: Icon(
+                    Icons.document_scanner_rounded,
+                    color: isDark ? AppColors.inkPrimaryDark : AppColors.inkPrimary,
+                    size: 20,
+                  ),
+                  tooltip: 'Seed Label OCR',
+                  onPressed: () => context.push('/ocr'),
+                ),
               ),
-              const SizedBox(width: AppSpacing.xs),
+              const SizedBox(width: AppSpacing.md),
             ],
             flexibleSpace: FlexibleSpaceBar(
-              titlePadding: const EdgeInsets.only(left: AppSpacing.md, bottom: AppSpacing.md),
+              titlePadding: const EdgeInsets.only(left: AppSpacing.md, bottom: 12),
               title: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    _greeting(),
-                    style: AppTypography.caption.copyWith(
-                      color: AppColors.charcoal400,
-                      fontWeight: FontWeight.w500,
+                    _greeting().toUpperCase(),
+                    style: AppTypography.overline.copyWith(
+                      color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.8,
+                      fontSize: 9.5,
                     ),
                   ),
-                  const SizedBox(height: 3),
-                  const MaizeGuardWordmark(
-                    height: 20,
-                    isDark: true,
+                  const SizedBox(height: 2),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'MaizeGuard',
+                        style: AppTypography.h2.copyWith(
+                          color: isDark ? AppColors.inkPrimaryDark : AppColors.inkPrimary,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.5,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: AppColors.folderGreenLight,
+                          borderRadius: AppRadii.full,
+                        ),
+                        child: const Text(
+                          'FIELD',
+                          style: TextStyle(
+                            fontFamily: AppTypography.fontFamily,
+                            fontSize: 8.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.5,
+                            color: Color(0xFF065F46),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -159,8 +234,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                 // 2. Primary Scan Hero Card
                 AppCard(
-                  surfaceColor: AppColors.forestDark,
-                  borderColor: AppColors.primaryLight.withValues(alpha: 0.3),
+                  surfaceColor: isDark ? AppColors.obsidianSurface : const Color(0xFF064E3B),
+                  borderColor: isDark ? AppColors.obsidianBorder : const Color(0xFF047857),
+                  borderRadius: BorderRadius.circular(28),
+                  padding: const EdgeInsets.all(22),
                   onTap: modelState.isFailed ? null : () => context.push('/camera'),
                   child: Row(
                     children: [
@@ -169,55 +246,67 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.12),
-                                borderRadius: AppRadii.sm,
-                                border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+                                color: AppColors.folderYellowLight,
+                                borderRadius: AppRadii.full,
                               ),
-                              child: Text(
+                              child: const Text(
                                 'REAL-TIME DIAGNOSIS',
-                                style: AppTypography.overline.copyWith(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w700,
+                                style: TextStyle(
+                                  fontFamily: AppTypography.fontFamily,
+                                  color: Color(0xFF78350F),
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 9.5,
+                                  letterSpacing: 0.6,
                                 ),
                               ),
                             ),
                             const SizedBox(height: AppSpacing.sm),
                             Text(
                               'Diagnose Maize Foliage',
-                              style: AppTypography.h2.copyWith(color: Colors.white),
+                              style: AppTypography.h2.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.4,
+                              ),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               'On-device diagnosis for NCLB, Rust and GLS. The diagnosis works offline; AI advice and local-language voice need a connection.',
-                              style: AppTypography.bodySmall.copyWith(color: AppColors.charcoal300),
+                              style: AppTypography.bodySmall.copyWith(
+                                color: const Color(0xFFD1FAE5),
+                                height: 1.35,
+                              ),
                             ),
                             const SizedBox(height: AppSpacing.md),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.emeraldBase,
-                                    borderRadius: AppRadii.md,
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                              decoration: BoxDecoration(
+                                color: AppColors.folderGreen,
+                                borderRadius: AppRadii.full,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: AppColors.folderGreen.withValues(alpha: 0.4),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 3),
                                   ),
-                                  child: Row(
-                                    children: [
-                                      const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 16),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        'Open Camera',
-                                        style: AppTypography.bodySmall.copyWith(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ],
+                                ],
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 16),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'Open Camera',
+                                    style: AppTypography.bodySmall.copyWith(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w800,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ],
                         ),
@@ -227,13 +316,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         width: 72,
                         height: 72,
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.08),
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
+                          color: Colors.white.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
                         ),
                         child: const Center(
                           child: MaizeGuardLogo(
-                            size: 42,
+                            size: 40,
                             isDark: true,
                           ),
                         ),
@@ -249,17 +338,35 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   children: [
                     Expanded(
                       child: AppCard(
+                        borderRadius: BorderRadius.circular(24),
+                        padding: const EdgeInsets.all(16),
                         onTap: () => context.push('/ocr'),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Icon(Icons.qr_code_scanner_rounded, color: AppColors.emeraldBase, size: 28),
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: AppColors.folderBlueLight,
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: const Icon(
+                                Icons.document_scanner_rounded,
+                                color: AppColors.folderBlue,
+                                size: 24,
+                              ),
+                            ),
                             const SizedBox(height: AppSpacing.sm),
-                            Text('Seed Label OCR', style: AppTypography.h3),
+                            Text(
+                              'Seed Label OCR',
+                              style: AppTypography.h3.copyWith(fontWeight: FontWeight.w800),
+                            ),
                             const SizedBox(height: 2),
                             Text(
                               'Extract lot number & crop variety',
-                              style: AppTypography.caption.copyWith(color: AppColors.charcoal500),
+                              style: AppTypography.caption.copyWith(
+                                color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
+                              ),
                             ),
                           ],
                         ),
@@ -268,17 +375,35 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: AppCard(
+                        borderRadius: BorderRadius.circular(24),
+                        padding: const EdgeInsets.all(16),
                         onTap: () => context.push('/map'),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Icon(Icons.pin_drop_outlined, color: AppColors.emeraldBase, size: 28),
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: AppColors.folderYellowLight,
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: const Icon(
+                                Icons.map_rounded,
+                                color: AppColors.folderYellow,
+                                size: 24,
+                              ),
+                            ),
                             const SizedBox(height: AppSpacing.sm),
-                            Text('Field Disease Map', style: AppTypography.h3),
+                            Text(
+                              'Field Disease Map',
+                              style: AppTypography.h3.copyWith(fontWeight: FontWeight.w800),
+                            ),
                             const SizedBox(height: 2),
                             Text(
                               'Geospatial farm tracking',
-                              style: AppTypography.caption.copyWith(color: AppColors.charcoal500),
+                              style: AppTypography.caption.copyWith(
+                                color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
+                              ),
                             ),
                           ],
                         ),
@@ -293,14 +418,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('FARM HEALTH STATUS', style: AppTypography.overline.copyWith(color: AppColors.charcoal500)),
+                    Text(
+                      'FARM HEALTH STATUS',
+                      style: AppTypography.overline.copyWith(
+                        color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
                     GestureDetector(
                       onTap: () => context.go('/dashboard'),
                       child: Text(
                         'Detailed Analytics →',
                         style: AppTypography.caption.copyWith(
-                          color: AppColors.emeraldBase,
-                          fontWeight: FontWeight.w700,
+                          color: AppColors.folderGreen,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ),
@@ -311,11 +443,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   children: [
                     Expanded(
                       child: AppCard(
+                        borderRadius: BorderRadius.circular(22),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('$total', style: AppTypography.h2),
-                            Text('Scans (30 days)', style: AppTypography.caption.copyWith(color: AppColors.charcoal500)),
+                            Text(
+                              '$total',
+                              style: AppTypography.h2.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: isDark ? AppColors.inkPrimaryDark : AppColors.inkPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Scans (30 days)',
+                              style: AppTypography.caption.copyWith(
+                                color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -323,14 +470,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     const SizedBox(width: AppSpacing.xs),
                     Expanded(
                       child: AppCard(
+                        borderRadius: BorderRadius.circular(22),
+                        surfaceColor: isDark
+                            ? const Color(0xFF064E3B).withValues(alpha: 0.3)
+                            : AppColors.folderGreenLight,
+                        borderColor: isDark ? AppColors.obsidianBorder : const Color(0xFFA7F3D0),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               healthRate == null ? '—' : '${(healthRate * 100).round()}%',
-                              style: AppTypography.h2.copyWith(color: AppColors.healthy),
+                              style: AppTypography.h2.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.folderGreen,
+                              ),
                             ),
-                            Text('Healthy Rate', style: AppTypography.caption.copyWith(color: AppColors.charcoal500)),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Healthy Rate',
+                              style: AppTypography.caption.copyWith(
+                                color: isDark ? AppColors.folderGreen : const Color(0xFF065F46),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -338,14 +501,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     const SizedBox(width: AppSpacing.xs),
                     Expanded(
                       child: AppCard(
+                        borderRadius: BorderRadius.circular(22),
+                        surfaceColor: isDark
+                            ? const Color(0xFF881337).withValues(alpha: 0.3)
+                            : AppColors.folderCoralLight,
+                        borderColor: isDark ? AppColors.obsidianBorder : const Color(0xFFFECDD3),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               '$diseased',
-                              style: AppTypography.h2.copyWith(color: AppColors.rust),
+                              style: AppTypography.h2.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.folderCoral,
+                              ),
                             ),
-                            Text('Infections', style: AppTypography.caption.copyWith(color: AppColors.charcoal500)),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Infections',
+                              style: AppTypography.caption.copyWith(
+                                color: isDark ? AppColors.folderCoral : const Color(0xFF881337),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -359,15 +538,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('RECENT FIELD DIAGNOSES', style: AppTypography.overline.copyWith(color: AppColors.charcoal500)),
+                    Text(
+                      'RECENT FIELD DIAGNOSES',
+                      style: AppTypography.overline.copyWith(
+                        color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
                     if (recent.isNotEmpty)
                       GestureDetector(
                         onTap: () => context.go('/history'),
                         child: Text(
                           'View All (${scans.length})',
                           style: AppTypography.caption.copyWith(
-                            color: AppColors.emeraldBase,
-                            fontWeight: FontWeight.w700,
+                            color: AppColors.folderGreen,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ),
@@ -377,18 +563,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                 if (recent.isEmpty)
                   AppCard(
+                    borderRadius: BorderRadius.circular(24),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
                       child: Center(
                         child: Column(
                           children: [
-                            const Icon(Icons.grass_rounded, size: 40, color: AppColors.charcoal300),
+                            const Icon(Icons.grass_rounded, size: 40, color: AppColors.folderGreen),
                             const SizedBox(height: AppSpacing.xs),
-                            Text('No Diagnoses Recorded Yet', style: AppTypography.h3),
+                            Text(
+                              'No Diagnoses Recorded Yet',
+                              style: AppTypography.h3.copyWith(fontWeight: FontWeight.w800),
+                            ),
                             const SizedBox(height: 2),
                             Text(
                               'Tap "Diagnose Maize Foliage" above to scan your first leaf.',
-                              style: AppTypography.caption.copyWith(color: AppColors.charcoal500),
+                              style: AppTypography.caption.copyWith(
+                                color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
+                              ),
                             ),
                           ],
                         ),
@@ -397,6 +589,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   )
                 else
                   AppCard(
+                    borderRadius: BorderRadius.circular(24),
                     padding: EdgeInsets.zero,
                     child: Column(
                       children: recent.asMap().entries.map((e) {
@@ -405,55 +598,61 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         final absPath = PathResolver.resolve(scan.imagePath);
                         final hasImage = scan.imagePath.isNotEmpty && File(absPath).existsSync();
 
-                        final badgeColor = switch (scan.classId) {
-                          0 => AppColors.nclb,
-                          1 => AppColors.rust,
-                          2 => AppColors.gls,
-                          3 => AppColors.healthy,
-                          _ => AppColors.charcoal500,
+                        final (badgeBg, badgeFg) = switch (scan.classId) {
+                          0 => (AppColors.folderCoralLight, AppColors.folderCoral),
+                          1 => (AppColors.folderOrangeLight, AppColors.folderOrange),
+                          2 => (AppColors.folderYellowLight, const Color(0xFFB45309)),
+                          3 => (AppColors.folderGreenLight, const Color(0xFF047857)),
+                          _ => (isDark ? AppColors.obsidianSurfaceMuted : AppColors.paperSurfaceMuted, isDark ? AppColors.inkMutedDark : AppColors.inkMuted),
                         };
 
                         return Column(
                           children: [
                             ListTile(
                               onTap: () => openScan(context, ref, scan.id!),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                               leading: ClipRRect(
-                                borderRadius: AppRadii.sm,
+                                borderRadius: BorderRadius.circular(14),
                                 child: hasImage
                                     ? Image.file(File(absPath), width: 44, height: 44, fit: BoxFit.cover)
                                     : Container(
                                         width: 44,
                                         height: 44,
-                                        color: badgeColor.withValues(alpha: 0.12),
-                                        child: Icon(Icons.eco_outlined, color: badgeColor, size: 20),
+                                        color: badgeBg,
+                                        child: Icon(Icons.eco_rounded, color: badgeFg, size: 20),
                                       ),
                               ),
                               title: Text(
                                 scan.className,
-                                style: AppTypography.bodySmall.copyWith(fontWeight: FontWeight.w700),
+                                style: AppTypography.bodySmall.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: isDark ? AppColors.inkPrimaryDark : AppColors.inkPrimary,
+                                ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
                               subtitle: Text(
                                 formatScanTime(scan.scannedAt),
-                                style: AppTypography.caption.copyWith(color: AppColors.charcoal400),
+                                style: AppTypography.caption.copyWith(
+                                  color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
+                                ),
                               ),
                               trailing: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: badgeColor.withValues(alpha: 0.15),
-                                  borderRadius: AppRadii.sm,
+                                  color: badgeBg,
+                                  borderRadius: AppRadii.full,
                                 ),
                                 child: Text(
                                   '${(scan.confidence * 100).toStringAsFixed(0)}%',
                                   style: AppTypography.caption.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    color: badgeColor,
+                                    fontWeight: FontWeight.w800,
+                                    color: badgeFg,
                                   ),
                                 ),
                               ),
                             ),
-                            if (!isLast) const Divider(height: 1, indent: 70),
+                            if (!isLast) const Divider(height: 1, indent: 76),
                           ],
                         );
                       }).toList(),

@@ -505,6 +505,7 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
         if (!didPop) _goBack();
       },
       child: Scaffold(
+        backgroundColor: isDark ? AppColors.canvasDark : AppColors.canvas,
         body: CustomScrollView(
         slivers: [
           // ── Hero Banner with Leaf Sample Image ─────────────────────────────
@@ -618,7 +619,10 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
               delegate: SliverChildListDelegate([
                 // 1. Diagnosis Primary Card
                 AppCard(
-                  color: isDark ? AppColors.surfaceDark : AppColors.surface,
+                  surfaceColor: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
+                  borderColor: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
+                  borderRadius: BorderRadius.circular(24),
+                  padding: const EdgeInsets.all(AppSpacing.md),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -669,6 +673,10 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                     record.plantingDate != null) ...[
                   AppCard(
                     key: const Key('result-seed-label'),
+                    surfaceColor: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
+                    borderColor: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
+                    borderRadius: BorderRadius.circular(24),
+                    padding: const EdgeInsets.all(AppSpacing.md),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -783,6 +791,10 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
 
                 // 4. Clinical Treatment & Agronomic Action Tabs
                 AppCard(
+                  surfaceColor: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
+                  borderColor: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
+                  borderRadius: BorderRadius.circular(24),
+                  padding: const EdgeInsets.all(AppSpacing.md),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -867,8 +879,10 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
 
                 // 5. Groq AI Agronomic Advisor (GPT OSS 120B Frontier Model)
                 AppCard(
-                  surfaceColor: isDark ? AppColors.surfaceDark : AppColors.surface,
-                  borderColor: isDark ? AppColors.charcoal800 : AppColors.charcoal200,
+                  surfaceColor: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
+                  borderColor: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
+                  borderRadius: BorderRadius.circular(24),
+                  padding: const EdgeInsets.all(AppSpacing.md),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -1061,14 +1075,19 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
 
                 // 6. Neural Probability Spectrum
                 AppCard(
+                  surfaceColor: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
+                  borderColor: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
+                  borderRadius: BorderRadius.circular(24),
+                  padding: const EdgeInsets.all(AppSpacing.md),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         'NEURAL NETWORK PROBABILITY SPECTRUM',
                         style: AppTypography.overline.copyWith(
-                          color: AppColors.charcoal500,
+                          color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
                           letterSpacing: 1.1,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                       const SizedBox(height: AppSpacing.md),
@@ -1096,15 +1115,15 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                                   Text(
                                     labels[i],
                                     style: AppTypography.bodySmall.copyWith(
-                                      fontWeight: isTop ? FontWeight.w700 : FontWeight.w500,
-                                      color: isTop ? color : (isDark ? AppColors.charcoal300 : AppColors.charcoal700),
+                                      fontWeight: isTop ? FontWeight.w800 : FontWeight.w600,
+                                      color: isTop ? color : (isDark ? AppColors.inkSecondaryDark : AppColors.inkSecondary),
                                     ),
                                   ),
                                   Text(
                                     '${(score * 100).toStringAsFixed(1)}%',
                                     style: AppTypography.caption.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                      color: isTop ? color : AppColors.charcoal500,
+                                      fontWeight: FontWeight.w800,
+                                      color: isTop ? color : (isDark ? AppColors.inkMutedDark : AppColors.inkMuted),
                                     ),
                                   ),
                                 ],
@@ -1114,7 +1133,7 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                                 borderRadius: AppRadii.full,
                                 child: LinearProgressIndicator(
                                   value: score,
-                                  minHeight: 6,
+                                  minHeight: 8,
                                   backgroundColor: color.withValues(alpha: 0.12),
                                   valueColor: AlwaysStoppedAnimation(color),
                                 ),
@@ -1131,6 +1150,10 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
 
                 // 7. Clinical Feedback Rating Card (F65)
                 AppCard(
+                  surfaceColor: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
+                  borderColor: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
+                  borderRadius: BorderRadius.circular(24),
+                  padding: const EdgeInsets.all(AppSpacing.md),
                   child: Column(
                     children: [
                       Text(

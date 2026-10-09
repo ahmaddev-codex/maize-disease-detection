@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../tokens/app_colors.dart';
-import '../tokens/app_radii.dart';
 import '../tokens/app_spacing.dart';
 import '../tokens/app_typography.dart';
 import 'app_card.dart';
@@ -129,7 +128,10 @@ class MaizeGuardBrandCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return AppCard(
-      color: isDark ? AppColors.surfaceDark : AppColors.surface,
+      surfaceColor: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
+      borderColor: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
+      borderRadius: BorderRadius.circular(24),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -148,27 +150,28 @@ class MaizeGuardBrandCard extends StatelessWidget {
                     Text(
                       version,
                       style: AppTypography.caption.copyWith(
-                        color: AppColors.emeraldBase,
-                        fontWeight: FontWeight.w600,
+                        color: isDark ? AppColors.emeraldLight : AppColors.primary,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ],
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: AppColors.emeraldBase.withValues(alpha: 0.12),
-                  borderRadius: AppRadii.full,
+                  color: isDark ? AppColors.folderGreen.withValues(alpha: 0.25) : AppColors.folderGreenLight,
+                  borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                    color: AppColors.emeraldBase.withValues(alpha: 0.25),
+                    color: isDark ? AppColors.folderGreen.withValues(alpha: 0.4) : AppColors.folderGreen,
+                    width: 1.0,
                   ),
                 ),
                 child: Text(
                   'Clinical',
                   style: AppTypography.caption.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.emeraldBase,
+                    fontWeight: FontWeight.w800,
+                    color: isDark ? Colors.white : const Color(0xFF065F46),
                     fontSize: 11,
                   ),
                 ),
@@ -179,7 +182,7 @@ class MaizeGuardBrandCard extends StatelessWidget {
           Text(
             'Edge-quantized neural foliage diagnostics and regional crop protection engineered for Sub-Saharan African smallholder farmers.',
             style: AppTypography.bodySmall.copyWith(
-              color: isDark ? AppColors.charcoal300 : AppColors.charcoal600,
+              color: isDark ? AppColors.inkSecondaryDark : AppColors.inkSecondary,
               height: 1.45,
             ),
           ),

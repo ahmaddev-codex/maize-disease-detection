@@ -35,13 +35,22 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surface,
+      backgroundColor: isDark ? AppColors.canvasDark : AppColors.canvas,
       appBar: AppBar(
+        backgroundColor: isDark ? AppColors.canvasDark : AppColors.canvas,
+        elevation: 0,
+        scrolledUnderElevation: 0,
         title: Row(
           children: [
             MaizeGuardLogo(size: 22, isDark: isDark),
             const SizedBox(width: AppSpacing.sm),
-            const Text('Field Diagnostic Records'),
+            Text(
+              'Field Diagnostic Records',
+              style: AppTypography.h3.copyWith(
+                fontWeight: FontWeight.w800,
+                color: isDark ? AppColors.inkPrimaryDark : AppColors.inkPrimary,
+              ),
+            ),
           ],
         ),
         bottom: PreferredSize(
@@ -52,21 +61,27 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: _classes.length,
-              separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.xs),
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
               itemBuilder: (context, i) {
                 final cls = _classes[i];
                 final isSelected = _filter == cls;
                 return ChoiceChip(
                   label: Text(cls),
                   selected: isSelected,
-                  selectedColor: isDark ? AppColors.forestDark : AppColors.primaryContainer,
-                  backgroundColor: isDark ? AppColors.charcoal900 : AppColors.charcoal100,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                  selectedColor: isDark ? AppColors.obsidianSurfaceMuted : AppColors.folderGreenLight,
+                  backgroundColor: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
                   labelStyle: AppTypography.bodySmall.copyWith(
-                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                    color: isSelected ? (isDark ? Colors.white : AppColors.primary) : (isDark ? AppColors.charcoal300 : AppColors.charcoal700),
+                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                    color: isSelected
+                        ? (isDark ? Colors.white : const Color(0xFF065F46))
+                        : (isDark ? AppColors.inkMutedDark : AppColors.inkMuted),
                   ),
                   side: BorderSide(
-                    color: isSelected ? AppColors.emeraldBase : Colors.transparent,
+                    color: isSelected
+                        ? (isDark ? Colors.white30 : AppColors.folderGreen)
+                        : (isDark ? AppColors.obsidianBorder : AppColors.paperBorder),
+                    width: 1.0,
                   ),
                   onSelected: (val) {
                     if (val) setState(() => _filter = cls);
@@ -112,9 +127,21 @@ class _ScanCard extends ConsumerWidget {
       _ => AppColors.charcoal500,
     };
 
+    final badgeBg = switch (scan.classId) {
+      0 => isDark ? AppColors.folderCoral.withValues(alpha: 0.25) : AppColors.folderCoralLight,
+      1 => isDark ? AppColors.folderOrange.withValues(alpha: 0.25) : AppColors.folderOrangeLight,
+      2 => isDark ? AppColors.folderYellow.withValues(alpha: 0.25) : AppColors.folderYellowLight,
+      3 => isDark ? AppColors.folderGreen.withValues(alpha: 0.25) : AppColors.folderGreenLight,
+      _ => isDark ? AppColors.obsidianSurfaceMuted : AppColors.paperSurfaceMuted,
+    };
+
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: AppCard(
+        surfaceColor: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
+        borderColor: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
+        borderRadius: BorderRadius.circular(24),
+        padding: const EdgeInsets.all(AppSpacing.md),
         onTap: () => openScan(context, ref, scan.id!),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -125,21 +152,22 @@ class _ScanCard extends ConsumerWidget {
               children: [
                 if (hasImage)
                   ClipRRect(
-                    borderRadius: AppRadii.md,
+                    borderRadius: BorderRadius.circular(16),
                     child: Image.file(
                       File(absPath),
-                      width: 64,
-                      height: 64,
+                      width: 68,
+                      height: 68,
                       fit: BoxFit.cover,
                     ),
                   )
                 else
                   Container(
-                    width: 64,
-                    height: 64,
+                    width: 68,
+                    height: 68,
                     decoration: BoxDecoration(
-                      color: badgeColor.withValues(alpha: 0.15),
-                      borderRadius: AppRadii.md,
+                      color: badgeBg,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: badgeColor.withValues(alpha: 0.25)),
                     ),
                     child: Icon(Icons.eco_outlined, color: badgeColor, size: 28),
                   ),
@@ -155,23 +183,24 @@ class _ScanCard extends ConsumerWidget {
                             child: Text(
                               scan.className,
                               style: AppTypography.h3.copyWith(
-                                color: isDark ? Colors.white : AppColors.charcoal900,
+                                fontWeight: FontWeight.w800,
+                                color: isDark ? AppColors.inkPrimaryDark : AppColors.inkPrimary,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                             decoration: BoxDecoration(
-                              color: badgeColor.withValues(alpha: 0.15),
-                              borderRadius: AppRadii.sm,
-                              border: Border.all(color: badgeColor.withValues(alpha: 0.3)),
+                              color: badgeBg,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: badgeColor.withValues(alpha: 0.35)),
                             ),
                             child: Text(
                               '${(scan.confidence * 100).toStringAsFixed(0)}%',
                               style: AppTypography.caption.copyWith(
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w800,
                                 color: badgeColor,
                               ),
                             ),
@@ -182,20 +211,21 @@ class _ScanCard extends ConsumerWidget {
                       Text(
                         formatScanDateTime(scan.scannedAt),
                         style: AppTypography.caption.copyWith(
-                          color: AppColors.charcoal400,
+                          color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                       if (scan.cropVariety != null && scan.cropVariety!.isNotEmpty) ...[
                         const SizedBox(height: 4),
                         Row(
                           children: [
-                            const Icon(Icons.grass_rounded, size: 13, color: AppColors.emeraldBase),
+                            const Icon(Icons.grass_rounded, size: 14, color: AppColors.folderGreen),
                             const SizedBox(width: 4),
                             Text(
                               'Variety: ${scan.cropVariety}',
                               style: AppTypography.caption.copyWith(
-                                color: AppColors.emeraldBase,
-                                fontWeight: FontWeight.w600,
+                                color: isDark ? AppColors.emeraldLight : const Color(0xFF065F46),
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ],
@@ -213,13 +243,16 @@ class _ScanCard extends ConsumerWidget {
                 width: double.infinity,
                 padding: const EdgeInsets.all(AppSpacing.sm),
                 decoration: BoxDecoration(
-                  color: isDark ? AppColors.charcoal900 : AppColors.charcoal100,
-                  borderRadius: AppRadii.sm,
+                  color: isDark ? AppColors.obsidianSurfaceMuted : AppColors.paperSurfaceMuted,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: isDark ? AppColors.obsidianBorderMuted : AppColors.paperBorderMuted,
+                  ),
                 ),
                 child: Text(
                   scan.notes!,
                   style: AppTypography.bodySmall.copyWith(
-                    color: isDark ? AppColors.charcoal300 : AppColors.charcoal700,
+                    color: isDark ? AppColors.inkSecondaryDark : AppColors.inkSecondary,
                   ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -227,7 +260,12 @@ class _ScanCard extends ConsumerWidget {
               ),
             ],
 
-            const Divider(height: AppSpacing.lg),
+            const SizedBox(height: AppSpacing.sm),
+            Container(
+              height: 1,
+              color: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
+            ),
+            const SizedBox(height: AppSpacing.xs),
 
             // Card Footer: Actions
             Row(
@@ -252,7 +290,10 @@ class _ScanCard extends ConsumerWidget {
                             ? 'Verified'
                             : (scan.feedback == 0 ? 'Refuted' : 'Uncertain'),
                         style: AppTypography.caption.copyWith(
-                          color: AppColors.charcoal400,
+                          fontWeight: FontWeight.w700,
+                          color: scan.feedback == 1
+                              ? (isDark ? AppColors.folderGreen : const Color(0xFF065F46))
+                              : (scan.feedback == 0 ? AppColors.danger : (isDark ? AppColors.inkMutedDark : AppColors.inkMuted)),
                         ),
                       ),
                   ],
@@ -261,17 +302,20 @@ class _ScanCard extends ConsumerWidget {
                   children: [
                     IconButton(
                       icon: const Icon(Icons.edit_note_rounded, size: 20),
-                      color: AppColors.charcoal400,
+                      color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
                       tooltip: 'Edit Field Notes',
                       onPressed: () => _editNotes(context, ref),
                     ),
                     IconButton(
                       icon: const Icon(Icons.delete_outline_rounded, size: 20),
-                      color: AppColors.charcoal400,
+                      color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
                       tooltip: 'Delete Record',
                       onPressed: () => _confirmDelete(context, ref),
                     ),
-                    const Icon(Icons.chevron_right_rounded, color: AppColors.charcoal400),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
+                    ),
                   ],
                 ),
               ],

@@ -281,7 +281,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                       'MaizeGuard',
                       style: AppTypography.displayLarge.copyWith(
                         fontSize: 38,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w800,
                         letterSpacing: -1.0,
                         color: inkText,
                       ),
@@ -390,13 +390,13 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                     margin: const EdgeInsets.only(bottom: 16),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 18,
-                      vertical: 11,
+                      vertical: 12,
                     ),
                     decoration: BoxDecoration(
                       color: isDark
                           ? AppColors.obsidianSurface
                           : AppColors.paperSurface,
-                      borderRadius: AppRadii.dock,
+                      borderRadius: BorderRadius.circular(22),
                       border: Border.all(
                         color: isDark
                             ? AppColors.obsidianBorder
@@ -405,67 +405,90 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                       ),
                       boxShadow: AppColors.dockShadow,
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        // Left Pill Tag
                         Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Icon(
-                              Icons.bolt_rounded,
-                              size: 14,
-                              color: inkMutedText,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              'ON-DEVICE NEURAL INFERENCE',
-                              style: AppTypography.overline.copyWith(
-                                color: inkMutedText,
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.6,
-                              ),
-                            ),
-                          ],
-                        ),
-
-                        // Center Micro Progress Line
-                        SizedBox(
-                          width: 46,
-                          height: 4,
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(2),
-                            child: Stack(
+                            // Left Pill Tag
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                Container(
-                                  color: isDark
-                                      ? Colors.white12
-                                      : const Color(0xFFE5E7EB),
+                                Icon(
+                                  Icons.bolt_rounded,
+                                  size: 14,
+                                  color: _progress >= 1.0
+                                      ? AppColors.folderGreen
+                                      : inkMutedText,
                                 ),
-                                AnimatedFractionallySizedBox(
-                                  duration: const Duration(milliseconds: 250),
-                                  curve: Curves.easeOutCubic,
-                                  alignment: Alignment.centerLeft,
-                                  widthFactor: _progress.clamp(0.08, 1.0),
-                                  child: Container(
-                                    color: _progress >= 1.0
-                                        ? AppColors.folderGreen
-                                        : AppColors.folderYellow,
+                                const SizedBox(width: 4),
+                                Text(
+                                  'ON-DEVICE NEURAL INFERENCE',
+                                  style: AppTypography.overline.copyWith(
+                                    color: inkMutedText,
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.6,
                                   ),
                                 ),
                               ],
                             ),
-                          ),
-                        ),
 
-                        // Right Model Version Badge
-                        Text(
-                          'v1.0.0 • MobileNetV3 Quantized',
-                          style: AppTypography.caption.copyWith(
-                            color: inkMutedText,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                          ),
+                            // Center Micro Progress Line
+                            SizedBox(
+                              width: 44,
+                              height: 4,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(2),
+                                child: Stack(
+                                  children: [
+                                    Container(
+                                      color: isDark
+                                          ? Colors.white12
+                                          : const Color(0xFFE5E7EB),
+                                    ),
+                                    AnimatedFractionallySizedBox(
+                                      duration: const Duration(milliseconds: 250),
+                                      curve: Curves.easeOutCubic,
+                                      alignment: Alignment.centerLeft,
+                                      widthFactor: _progress.clamp(0.08, 1.0),
+                                      child: Container(
+                                        color: _progress >= 1.0
+                                            ? AppColors.folderGreen
+                                            : AppColors.folderYellow,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            // Model Version Badge
+                            Text(
+                              'v1.0.0 • MobileNetV3 Quantized',
+                              style: AppTypography.caption.copyWith(
+                                color: inkMutedText,
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Text(
+                              '${(_progress * 100).toInt()}% READY',
+                              style: AppTypography.overline.copyWith(
+                                color: _progress >= 1.0
+                                    ? AppColors.folderGreen
+                                    : inkMutedText,
+                                fontSize: 9.0,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),

@@ -45,13 +45,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final isDark = ref.watch(isDarkModeProvider);
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surface,
+      backgroundColor: isDark ? AppColors.canvasDark : AppColors.canvas,
       appBar: AppBar(
+        backgroundColor: isDark ? AppColors.canvasDark : AppColors.canvas,
+        elevation: 0,
+        scrolledUnderElevation: 0,
         title: Row(
           children: [
             MaizeGuardLogo(size: 24, isDark: isDark),
             const SizedBox(width: AppSpacing.sm),
-            const Text('System & Settings'),
+            Text(
+              'System & Settings',
+              style: AppTypography.h3.copyWith(
+                fontWeight: FontWeight.w800,
+                color: isDark ? AppColors.inkPrimaryDark : AppColors.inkPrimary,
+              ),
+            ),
           ],
         ),
       ),
@@ -65,45 +74,57 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           // ── Groq AI Assistant Key Configuration ───────────────────────────
           const _SectionTitle('AGRONOMIC AI ASSISTANT (GROQ)'),
           AppCard(
+            surfaceColor: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
+            borderColor: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
+            borderRadius: BorderRadius.circular(24),
+            padding: const EdgeInsets.all(AppSpacing.md),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.all(8),
+                      padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: AppColors.emeraldBase.withValues(alpha: 0.12),
-                        borderRadius: AppRadii.sm,
+                        color: isDark ? AppColors.folderGreen.withValues(alpha: 0.25) : AppColors.folderGreenLight,
+                        borderRadius: BorderRadius.circular(14),
                       ),
-                      child: const Icon(Icons.psychology_outlined, size: 20, color: AppColors.emeraldBase),
+                      child: const Icon(Icons.psychology_outlined, size: 20, color: AppColors.folderGreen),
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Groq API Key', style: AppTypography.h3),
+                          Text(
+                            'Groq API Key',
+                            style: AppTypography.h3.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: isDark ? AppColors.inkPrimaryDark : AppColors.inkPrimary,
+                            ),
+                          ),
                           Text(
                             'GPT OSS 120B Frontier Reasoning Model',
-                            style: AppTypography.caption.copyWith(color: AppColors.charcoal400),
+                            style: AppTypography.caption.copyWith(
+                              color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
+                            ),
                           ),
                         ],
                       ),
                     ),
                     if (_groqKeySaved)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
-                          color: AppColors.healthy.withValues(alpha: 0.12),
-                          borderRadius: AppRadii.full,
-                          border: Border.all(color: AppColors.healthy.withValues(alpha: 0.3)),
+                          color: isDark ? AppColors.folderGreen.withValues(alpha: 0.25) : AppColors.folderGreenLight,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: AppColors.folderGreen.withValues(alpha: 0.35)),
                         ),
                         child: Text(
                           'Active',
                           style: AppTypography.caption.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.healthy,
+                            fontWeight: FontWeight.w800,
+                            color: isDark ? AppColors.folderGreen : const Color(0xFF065F46),
                           ),
                         ),
                       ),
@@ -171,45 +192,57 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           // ── YarnGPT Voice Synthesis Key Configuration ─────────────────────
           const _SectionTitle('LOCAL VOICE SYNTHESIS (YARNGPT)'),
           AppCard(
+            surfaceColor: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
+            borderColor: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
+            borderRadius: BorderRadius.circular(24),
+            padding: const EdgeInsets.all(AppSpacing.md),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.all(8),
+                      padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: AppColors.emeraldBase.withValues(alpha: 0.12),
-                        borderRadius: AppRadii.sm,
+                        color: isDark ? AppColors.folderYellow.withValues(alpha: 0.25) : AppColors.folderYellowLight,
+                        borderRadius: BorderRadius.circular(14),
                       ),
-                      child: const Icon(Icons.record_voice_over_outlined, size: 20, color: AppColors.emeraldBase),
+                      child: const Icon(Icons.record_voice_over_outlined, size: 20, color: AppColors.folderYellow),
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('YarnGPT API Key', style: AppTypography.h3),
+                          Text(
+                            'YarnGPT API Key',
+                            style: AppTypography.h3.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: isDark ? AppColors.inkPrimaryDark : AppColors.inkPrimary,
+                            ),
+                          ),
                           Text(
                             'Yoruba, Hausa, & Igbo Authentic Speech Engine',
-                            style: AppTypography.caption.copyWith(color: AppColors.charcoal400),
+                            style: AppTypography.caption.copyWith(
+                              color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
+                            ),
                           ),
                         ],
                       ),
                     ),
                     if (_yarnKeySaved)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
-                          color: AppColors.healthy.withValues(alpha: 0.12),
-                          borderRadius: AppRadii.full,
-                          border: Border.all(color: AppColors.healthy.withValues(alpha: 0.3)),
+                          color: isDark ? AppColors.folderGreen.withValues(alpha: 0.25) : AppColors.folderGreenLight,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: AppColors.folderGreen.withValues(alpha: 0.35)),
                         ),
                         child: Text(
                           'Active',
                           style: AppTypography.caption.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.healthy,
+                            fontWeight: FontWeight.w800,
+                            color: isDark ? AppColors.folderGreen : const Color(0xFF065F46),
                           ),
                         ),
                       ),
@@ -219,7 +252,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 Text(
                   'Synthesizes natural Nigerian language diagnostic audio directly into Yoruba, Hausa, and Igbo voices for non-literate smallholder farmers.',
                   style: AppTypography.bodySmall.copyWith(
-                    color: isDark ? AppColors.charcoal300 : AppColors.charcoal700,
+                    color: isDark ? AppColors.inkSecondaryDark : AppColors.inkSecondary,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -277,17 +310,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           // ── Language Preferences ──────────────────────────────────────────
           const _SectionTitle('ADVISORY & AUDIO LANGUAGE'),
           AppCard(
+            surfaceColor: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
+            borderColor: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
+            borderRadius: BorderRadius.circular(24),
+            padding: const EdgeInsets.all(AppSpacing.md),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'Diagnostic Voice & Treatment Translation',
-                  style: AppTypography.bodyMedium.copyWith(fontWeight: FontWeight.w700),
+                  style: AppTypography.bodyMedium.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: isDark ? AppColors.inkPrimaryDark : AppColors.inkPrimary,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   'Advisory and audio playback language for local farming communities',
-                  style: AppTypography.caption.copyWith(color: AppColors.charcoal400),
+                  style: AppTypography.caption.copyWith(
+                    color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.md),
                 Wrap(
@@ -299,15 +341,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     return ChoiceChip(
                       label: Text(lang.label),
                       selected: isSelected,
-                      selectedColor: AppColors.emeraldBase.withValues(alpha: 0.15),
-                      backgroundColor: isDark ? AppColors.charcoal900 : AppColors.charcoal100,
-                      labelStyle: TextStyle(
-                        color: isSelected ? AppColors.emeraldBase : (isDark ? Colors.white70 : AppColors.charcoal700),
-                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                        fontSize: 12,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                      selectedColor: isDark ? AppColors.obsidianSurfaceMuted : AppColors.folderGreenLight,
+                      backgroundColor: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
+                      labelStyle: AppTypography.bodySmall.copyWith(
+                        fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                        color: isSelected
+                            ? (isDark ? Colors.white : const Color(0xFF065F46))
+                            : (isDark ? AppColors.inkMutedDark : AppColors.inkMuted),
                       ),
                       side: BorderSide(
-                        color: isSelected ? AppColors.emeraldBase : Colors.transparent,
+                        color: isSelected
+                            ? (isDark ? Colors.white30 : AppColors.folderGreen)
+                            : (isDark ? AppColors.obsidianBorder : AppColors.paperBorder),
+                        width: 1.0,
                       ),
                       onSelected: (_) {
                         ref.read(displayLanguageProvider.notifier).set(lang);
@@ -324,31 +371,55 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           // ── Theme / Display Mode ──────────────────────────────────────────
           const _SectionTitle('INTERFACE PREFERENCES'),
           AppCard(
-            child: SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text('High Contrast Dark Field Mode', style: AppTypography.h3),
-              subtitle: Text(
-                'Lighter background with stronger contrast',
-                style: AppTypography.caption.copyWith(color: AppColors.charcoal400),
-              ),
-              value: isDark,
-              activeThumbColor: AppColors.emeraldBase,
-              onChanged: (_) => ref.read(isDarkModeProvider.notifier).toggle(),
-            ),
-          ),
-
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            child: SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text('Diagnose Only the Aligned Box', style: AppTypography.h3),
-              subtitle: Text(
-                'Experimental: crops each photo to the on-screen box before diagnosis',
-                style: AppTypography.caption.copyWith(color: AppColors.charcoal400),
-              ),
-              value: ref.watch(cropToReticleProvider),
-              activeThumbColor: AppColors.emeraldBase,
-              onChanged: (_) => ref.read(cropToReticleProvider.notifier).toggle(),
+            surfaceColor: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
+            borderColor: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
+            borderRadius: BorderRadius.circular(24),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+            child: Column(
+              children: [
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    'High Contrast Dark Field Mode',
+                    style: AppTypography.h3.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: isDark ? AppColors.inkPrimaryDark : AppColors.inkPrimary,
+                    ),
+                  ),
+                  subtitle: Text(
+                    'Lighter background with stronger contrast',
+                    style: AppTypography.caption.copyWith(
+                      color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
+                    ),
+                  ),
+                  value: isDark,
+                  activeThumbColor: AppColors.folderGreen,
+                  onChanged: (_) => ref.read(isDarkModeProvider.notifier).toggle(),
+                ),
+                Divider(
+                  height: 1,
+                  color: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    'Diagnose Only the Aligned Box',
+                    style: AppTypography.h3.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: isDark ? AppColors.inkPrimaryDark : AppColors.inkPrimary,
+                    ),
+                  ),
+                  subtitle: Text(
+                    'Experimental: crops each photo to the on-screen box before diagnosis',
+                    style: AppTypography.caption.copyWith(
+                      color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
+                    ),
+                  ),
+                  value: ref.watch(cropToReticleProvider),
+                  activeThumbColor: AppColors.folderGreen,
+                  onChanged: (_) => ref.read(cropToReticleProvider.notifier).toggle(),
+                ),
+              ],
             ),
           ),
 
@@ -357,30 +428,37 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           // ── Storage and Diagnostics ───────────────────────────────────────
           const _SectionTitle('LOCAL DATA ENGINE'),
           AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: AppColors.danger.withValues(alpha: 0.12),
-                      borderRadius: AppRadii.sm,
-                    ),
-                    child: const Icon(Icons.delete_outline_rounded, color: AppColors.danger),
-                  ),
-                  title: Text('Clear Local Diagnostic Records', style: AppTypography.bodyMedium.copyWith(fontWeight: FontWeight.w700)),
-                  subtitle: Text(
-                    'Permanently purge all scan logs, GPS coordinates, and cached leaf images',
-                    style: AppTypography.caption.copyWith(color: AppColors.charcoal400),
-                  ),
-                  trailing: _clearing
-                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.chevron_right_rounded),
-                  onTap: _clearing ? null : () => _confirmClear(context),
+            surfaceColor: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
+            borderColor: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
+            borderRadius: BorderRadius.circular(24),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: isDark ? AppColors.folderCoral.withValues(alpha: 0.25) : AppColors.folderCoralLight,
+                  borderRadius: BorderRadius.circular(14),
                 ),
-              ],
+                child: const Icon(Icons.delete_outline_rounded, color: AppColors.folderCoral),
+              ),
+              title: Text(
+                'Clear Local Diagnostic Records',
+                style: AppTypography.bodyMedium.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: isDark ? AppColors.inkPrimaryDark : AppColors.inkPrimary,
+                ),
+              ),
+              subtitle: Text(
+                'Permanently purge all scan logs, GPS coordinates, and cached leaf images',
+                style: AppTypography.caption.copyWith(
+                  color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
+                ),
+              ),
+              trailing: _clearing
+                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Icon(Icons.chevron_right_rounded, color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted),
+              onTap: _clearing ? null : () => _confirmClear(context),
             ),
           ),
 
@@ -388,18 +466,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
           // ── System Metadata & Edge Runtime Specs ──────────────────────────
           const _SectionTitle('EDGE RUNTIME SPECIFICATIONS'),
-          const AppCard(
+          AppCard(
+            surfaceColor: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
+            borderColor: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
+            borderRadius: BorderRadius.circular(24),
+            padding: const EdgeInsets.all(AppSpacing.md),
             child: Column(
               children: [
-                _SpecRow('Neural Architecture', 'EfficientNetB3 Quantized (INT8 / FP16)'),
-                Divider(height: AppSpacing.md),
-                _SpecRow('Training Corpus', 'PlantVillage, 4,188 samples'),
-                Divider(height: AppSpacing.md),
-                _SpecRow('Active Diagnostic Classes', 'NCLB, Rust, GLS, Healthy Foliage'),
-                Divider(height: AppSpacing.md),
-                _SpecRow('Edge Framework', 'TensorFlow Lite C++ Runtime via FFI'),
-                Divider(height: AppSpacing.md),
-                _SpecRow('Target Agro-Ecological Region', 'Sub-Saharan Africa · Nigeria Focus'),
+                const _SpecRow('Neural Architecture', 'EfficientNetB3 Quantized (INT8 / FP16)'),
+                Divider(height: AppSpacing.md, color: isDark ? AppColors.obsidianBorder : AppColors.paperBorder),
+                const _SpecRow('Training Corpus', 'PlantVillage, 4,188 samples'),
+                Divider(height: AppSpacing.md, color: isDark ? AppColors.obsidianBorder : AppColors.paperBorder),
+                const _SpecRow('Active Diagnostic Classes', 'NCLB, Rust, GLS, Healthy Foliage'),
+                Divider(height: AppSpacing.md, color: isDark ? AppColors.obsidianBorder : AppColors.paperBorder),
+                const _SpecRow('Edge Framework', 'TensorFlow Lite C++ Runtime via FFI'),
+                Divider(height: AppSpacing.md, color: isDark ? AppColors.obsidianBorder : AppColors.paperBorder),
+                const _SpecRow('Target Agro-Ecological Region', 'Sub-Saharan Africa · Nigeria Focus'),
               ],
             ),
           ),
@@ -472,13 +554,15 @@ class _SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.xs, left: AppSpacing.xs),
+      padding: const EdgeInsets.only(bottom: AppSpacing.xs + 2, left: AppSpacing.xs),
       child: Text(
         title,
         style: AppTypography.overline.copyWith(
-          color: AppColors.charcoal500,
-          letterSpacing: 1.1,
+          color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
+          letterSpacing: 1.2,
+          fontWeight: FontWeight.w800,
         ),
       ),
     );
@@ -494,14 +578,15 @@ class _SpecRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
             label,
             style: AppTypography.caption.copyWith(
-              color: isDark ? AppColors.charcoal400 : AppColors.charcoal600,
+              color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
+              fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
@@ -510,8 +595,8 @@ class _SpecRow extends StatelessWidget {
               value,
               textAlign: TextAlign.right,
               style: AppTypography.caption.copyWith(
-                fontWeight: FontWeight.w700,
-                color: isDark ? Colors.white : AppColors.charcoal900,
+                fontWeight: FontWeight.w800,
+                color: isDark ? AppColors.inkPrimaryDark : AppColors.inkPrimary,
               ),
               overflow: TextOverflow.ellipsis,
             ),

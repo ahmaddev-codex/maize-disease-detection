@@ -46,28 +46,53 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final labels = _dayLabels();
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surface,
+      backgroundColor: isDark ? AppColors.canvasDark : AppColors.canvas,
       appBar: AppBar(
+        backgroundColor: isDark ? AppColors.canvasDark : AppColors.canvas,
+        elevation: 0,
+        scrolledUnderElevation: 0,
         title: Row(
           children: [
             MaizeGuardLogo(size: 22, isDark: isDark),
             const SizedBox(width: AppSpacing.sm),
-            const Text('Epidemiological Analytics'),
+            Text(
+              'Epidemiological Analytics',
+              style: AppTypography.h3.copyWith(
+                fontWeight: FontWeight.w800,
+                color: isDark ? AppColors.inkPrimaryDark : AppColors.inkPrimary,
+              ),
+            ),
           ],
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'Refresh Metrics',
-            onPressed: _load,
+          Container(
+            margin: const EdgeInsets.only(right: AppSpacing.md, top: 8, bottom: 8),
+            decoration: BoxDecoration(
+              color: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
+                width: 1.0,
+              ),
+              boxShadow: AppColors.cardShadow,
+            ),
+            child: IconButton(
+              icon: Icon(
+                Icons.refresh_rounded,
+                color: isDark ? AppColors.inkPrimaryDark : AppColors.inkPrimary,
+                size: 20,
+              ),
+              tooltip: 'Refresh Metrics',
+              onPressed: _load,
+            ),
           ),
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.emeraldBase))
+          ? const Center(child: CircularProgressIndicator(color: AppColors.folderGreen))
           : RefreshIndicator(
               onRefresh: _load,
-              color: AppColors.emeraldBase,
+              color: AppColors.folderGreen,
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.md, AppSpacing.md, 100),
                 children: [
@@ -84,16 +109,18 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         flex: 2,
                         child: trendAsync.when(
                           data: (delta) => _TrendCard(delta: delta),
-                          loading: () => const AppCard(
-                            child: SizedBox(
+                          loading: () => AppCard(
+                            borderRadius: BorderRadius.circular(24),
+                            child: const SizedBox(
                               height: 120,
                               child: Center(
                                 child: CircularProgressIndicator(strokeWidth: 2),
                               ),
                             ),
                           ),
-                          error: (_, __) => const AppCard(
-                            child: SizedBox(
+                          error: (_, __) => AppCard(
+                            borderRadius: BorderRadius.circular(24),
+                            child: const SizedBox(
                               height: 120,
                               child: Center(
                                 child: Icon(Icons.error_outline_rounded, color: AppColors.danger),
@@ -112,17 +139,25 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     children: [
                       Expanded(
                         child: AppCard(
+                          borderRadius: BorderRadius.circular(22),
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 '${_stats.total}',
-                                style: AppTypography.h2.copyWith(color: AppColors.emeraldBase),
+                                style: AppTypography.h1.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: isDark ? AppColors.inkPrimaryDark : AppColors.inkPrimary,
+                                ),
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 'Scans (Last 30 Days)',
-                                style: AppTypography.caption.copyWith(color: AppColors.charcoal500),
+                                style: AppTypography.caption.copyWith(
+                                  color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ],
                           ),
@@ -131,17 +166,29 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: AppCard(
+                          borderRadius: BorderRadius.circular(22),
+                          surfaceColor: isDark
+                              ? const Color(0xFF881337).withValues(alpha: 0.25)
+                              : AppColors.folderCoralLight,
+                          borderColor: isDark ? AppColors.obsidianBorder : const Color(0xFFFECDD3),
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 '${_stats.diseased}',
-                                style: AppTypography.h2.copyWith(color: AppColors.rust),
+                                style: AppTypography.h1.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.folderCoral,
+                                ),
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 'Pathologies Detected',
-                                style: AppTypography.caption.copyWith(color: AppColors.charcoal500),
+                                style: AppTypography.caption.copyWith(
+                                  color: isDark ? AppColors.folderCoral : const Color(0xFF881337),
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ],
                           ),
@@ -154,22 +201,25 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
                   // Disease Prevalence Breakdown
                   AppCard(
+                    borderRadius: BorderRadius.circular(24),
+                    padding: const EdgeInsets.all(18),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           'PATHOLOGY INCIDENCE BREAKDOWN (30 DAYS)',
                           style: AppTypography.overline.copyWith(
-                            color: AppColors.charcoal500,
-                            letterSpacing: 1.1,
+                            color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.8,
                           ),
                         ),
                         const SizedBox(height: AppSpacing.md),
                         ...[
-                          ('Northern Leaf Blight (NCLB)', 0, AppColors.nclb),
-                          ('Common Rust', 1, AppColors.rust),
-                          ('Gray Leaf Spot (GLS)', 2, AppColors.gls),
-                          ('Healthy Foliage', kHealthyClassId, AppColors.healthy),
+                          ('Northern Leaf Blight (NCLB)', 0, AppColors.folderCoral),
+                          ('Common Rust', 1, AppColors.folderOrange),
+                          ('Gray Leaf Spot (GLS)', 2, AppColors.folderYellow),
+                          ('Healthy Foliage', kHealthyClassId, AppColors.folderGreen),
                         ].map((item) {
                           final count = _stats.countFor(item.$2);
                           final pct = _stats.shareOf(item.$2);
@@ -186,26 +236,26 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                     Text(
                                       item.$1,
                                       style: AppTypography.bodySmall.copyWith(
-                                        fontWeight: FontWeight.w600,
-                                        color: isDark ? AppColors.charcoal200 : AppColors.charcoal800,
+                                        fontWeight: FontWeight.w700,
+                                        color: isDark ? AppColors.inkPrimaryDark : AppColors.inkPrimary,
                                       ),
                                     ),
                                     Text(
                                       '$count (${(pct * 100).toStringAsFixed(0)}%)',
                                       style: AppTypography.caption.copyWith(
-                                        fontWeight: FontWeight.w700,
+                                        fontWeight: FontWeight.w800,
                                         color: color,
                                       ),
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 4),
+                                const SizedBox(height: 6),
                                 ClipRRect(
                                   borderRadius: AppRadii.full,
                                   child: LinearProgressIndicator(
                                     value: pct,
-                                    minHeight: 6,
-                                    backgroundColor: color.withValues(alpha: 0.12),
+                                    minHeight: 7,
+                                    backgroundColor: color.withValues(alpha: 0.15),
                                     valueColor: AlwaysStoppedAnimation(color),
                                   ),
                                 ),
@@ -219,16 +269,19 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
                   const SizedBox(height: AppSpacing.lg),
 
-                  // 7-Day Field Activity Histogram
+                  // 7-Day Field Activity Histogram (Strictly no grid lines)
                   AppCard(
+                    borderRadius: BorderRadius.circular(24),
+                    padding: const EdgeInsets.all(18),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           '7-DAY FIELD SCANNING VELOCITY',
                           style: AppTypography.overline.copyWith(
-                            color: AppColors.charcoal500,
-                            letterSpacing: 1.1,
+                            color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.8,
                           ),
                         ),
                         const SizedBox(height: AppSpacing.lg),
@@ -242,9 +295,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                   barRods: [
                                     BarChartRodData(
                                       toY: (_dailyCounts[e.value] ?? 0).toDouble(),
-                                      color: AppColors.forestDark,
+                                      color: isDark ? AppColors.folderGreen : const Color(0xFF065F46),
                                       width: 18,
-                                      borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                                      borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
                                     ),
                                   ],
                                 );
@@ -264,7 +317,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                           labels[idx].substring(5), // MM-DD
                                           style: AppTypography.caption.copyWith(
                                             fontSize: 10,
-                                            color: AppColors.charcoal500,
+                                            fontWeight: FontWeight.w700,
+                                            color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
                                           ),
                                         ),
                                       );
@@ -279,7 +333,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                       '${v.toInt()}',
                                       style: AppTypography.caption.copyWith(
                                         fontSize: 10,
-                                        color: AppColors.charcoal500,
+                                        fontWeight: FontWeight.w700,
+                                        color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
                                       ),
                                     ),
                                   ),
@@ -287,13 +342,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                 topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
                                 rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
                               ),
-                              gridData: FlGridData(
-                                drawVerticalLine: false,
-                                getDrawingHorizontalLine: (_) => FlLine(
-                                  color: isDark ? Colors.white10 : AppColors.charcoal200,
-                                  strokeWidth: 1,
-                                ),
-                              ),
+                              gridData: const FlGridData(show: false), // NO GRID LINES
                               borderData: FlBorderData(show: false),
                             ),
                           ),
@@ -314,7 +363,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         Text(
                           'Regional Epidemiological Surveillance Engine',
                           style: AppTypography.caption.copyWith(
-                            color: AppColors.charcoal400,
+                            color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
                             fontSize: 11,
                           ),
                         ),
@@ -345,18 +394,23 @@ class _HealthScoreCard extends StatelessWidget {
   Widget build(BuildContext context) {
     if (rate == null) {
       return AppCard(
+        borderRadius: BorderRadius.circular(24),
         child: SizedBox(
           height: 120,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.grass_outlined, size: 28, color: AppColors.charcoal400),
+              const Icon(Icons.grass_rounded, size: 28, color: AppColors.folderGreen),
               const SizedBox(height: AppSpacing.xs),
-              Text('No scans yet', style: AppTypography.h3.copyWith(fontSize: 13)),
+              Text(
+                'No scans yet',
+                style: AppTypography.h3.copyWith(fontSize: 13, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 2),
               Text(
                 'Scan a leaf to see farm health',
                 textAlign: TextAlign.center,
-                style: AppTypography.caption.copyWith(color: AppColors.charcoal500),
+                style: AppTypography.caption.copyWith(color: AppColors.inkMuted),
               ),
             ],
           ),
@@ -366,10 +420,11 @@ class _HealthScoreCard extends StatelessWidget {
 
     final score = rate! * 100;
     final color = score >= 70
-        ? AppColors.healthy
-        : (score >= 40 ? AppColors.warning : AppColors.danger);
+        ? AppColors.folderGreen
+        : (score >= 40 ? AppColors.folderYellow : AppColors.folderCoral);
 
     return AppCard(
+      borderRadius: BorderRadius.circular(24),
       child: SizedBox(
         height: 120,
         child: Column(
@@ -386,23 +441,26 @@ class _HealthScoreCard extends StatelessWidget {
                     child: CircularProgressIndicator(
                       value: score / 100,
                       strokeWidth: 4,
-                      backgroundColor: color.withValues(alpha: 0.12),
+                      backgroundColor: color.withValues(alpha: 0.15),
                       valueColor: AlwaysStoppedAnimation(color),
                       strokeCap: StrokeCap.round,
                     ),
                   ),
                   Text(
                     score.toStringAsFixed(0),
-                    style: AppTypography.h2.copyWith(color: color),
+                    style: AppTypography.h2.copyWith(color: color, fontWeight: FontWeight.w800),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: AppSpacing.xs),
-            Text('Crop Health Index', style: AppTypography.h3.copyWith(fontSize: 13)),
+            Text(
+              'Crop Health Index',
+              style: AppTypography.h3.copyWith(fontSize: 13, fontWeight: FontWeight.w800),
+            ),
             Text(
               score >= 70 ? 'Crop Vigorous' : (score >= 40 ? 'Moderate Pathogen Load' : 'High Infestation'),
-              style: AppTypography.caption.copyWith(fontWeight: FontWeight.w600, color: color),
+              style: AppTypography.caption.copyWith(fontWeight: FontWeight.w700, color: color),
             ),
           ],
         ),
@@ -420,14 +478,15 @@ class _TrendCard extends StatelessWidget {
     final isImproving = delta > 0.05;
     final isWorsening = delta < -0.05;
     final color = isImproving
-        ? AppColors.healthy
-        : (isWorsening ? AppColors.danger : AppColors.charcoal500);
+        ? AppColors.folderGreen
+        : (isWorsening ? AppColors.folderCoral : AppColors.folderYellow);
     final icon = isImproving
         ? Icons.trending_up_rounded
         : (isWorsening ? Icons.trending_down_rounded : Icons.trending_flat_rounded);
     final label = isImproving ? 'Improving' : (isWorsening ? 'Deteriorating' : 'Stable');
 
     return AppCard(
+      borderRadius: BorderRadius.circular(24),
       child: SizedBox(
         height: 120,
         child: Column(
@@ -435,11 +494,11 @@ class _TrendCard extends StatelessWidget {
           children: [
             Icon(icon, color: color, size: 36),
             const SizedBox(height: AppSpacing.xs),
-            Text(label, style: AppTypography.h3.copyWith(fontSize: 14, color: color)),
+            Text(label, style: AppTypography.h3.copyWith(fontSize: 14, color: color, fontWeight: FontWeight.w800)),
             const SizedBox(height: 2),
             Text(
               'vs Previous Week',
-              style: AppTypography.caption.copyWith(color: AppColors.charcoal500),
+              style: AppTypography.caption.copyWith(color: AppColors.inkMuted),
             ),
           ],
         ),

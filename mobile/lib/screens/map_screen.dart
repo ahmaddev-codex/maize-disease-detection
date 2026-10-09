@@ -33,13 +33,25 @@ class _MapScreenState extends ConsumerState<MapScreen> {
           )
         : const LatLng(9.0820, 8.6753); // Center of Nigeria
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Scaffold(
+      backgroundColor: isDark ? AppColors.canvasDark : AppColors.canvas,
       appBar: AppBar(
+        backgroundColor: isDark ? AppColors.canvasDark : AppColors.canvas,
+        elevation: 0,
+        scrolledUnderElevation: 0,
         title: Row(
           children: [
-            MaizeGuardLogo(size: 22, isDark: Theme.of(context).brightness == Brightness.dark),
+            MaizeGuardLogo(size: 22, isDark: isDark),
             const SizedBox(width: AppSpacing.sm),
-            const Text('Geospatial Farm Map'),
+            Text(
+              'Geospatial Farm Map',
+              style: AppTypography.h3.copyWith(
+                fontWeight: FontWeight.w800,
+                color: isDark ? AppColors.inkPrimaryDark : AppColors.inkPrimary,
+              ),
+            ),
           ],
         ),
         actions: [
@@ -49,15 +61,18 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: AppColors.primaryContainer,
-                  borderRadius: AppRadii.full,
-                  border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+                  color: isDark ? AppColors.folderGreen.withValues(alpha: 0.25) : AppColors.folderGreenLight,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: isDark ? AppColors.folderGreen.withValues(alpha: 0.4) : AppColors.folderGreen,
+                    width: 1.0,
+                  ),
                 ),
                 child: Text(
                   '${geoScans.length} GPS Pinned',
                   style: AppTypography.caption.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primary,
+                    fontWeight: FontWeight.w800,
+                    color: isDark ? Colors.white : const Color(0xFF065F46),
                   ),
                 ),
               ),
@@ -179,7 +194,10 @@ class _ScanDetailCard extends ConsumerWidget {
     };
 
     return AppCard(
-      surfaceColor: isDark ? AppColors.surfaceDark : Colors.white,
+      surfaceColor: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
+      borderColor: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
+      borderRadius: BorderRadius.circular(24),
+      padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -189,23 +207,23 @@ class _ScanDetailCard extends ConsumerWidget {
             children: [
               if (hasImage)
                 ClipRRect(
-                  borderRadius: AppRadii.md,
+                  borderRadius: BorderRadius.circular(16),
                   child: Image.file(
                     File(absPath),
-                    width: 52,
-                    height: 52,
+                    width: 56,
+                    height: 56,
                     fit: BoxFit.cover,
                   ),
                 )
               else
                 Container(
-                  width: 52,
-                  height: 52,
+                  width: 56,
+                  height: 56,
                   decoration: BoxDecoration(
                     color: badgeColor.withValues(alpha: 0.15),
-                    borderRadius: AppRadii.md,
+                    borderRadius: BorderRadius.circular(16),
                   ),
-                  child: Icon(Icons.eco_outlined, color: badgeColor, size: 24),
+                  child: Icon(Icons.eco_outlined, color: badgeColor, size: 26),
                 ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
@@ -215,7 +233,8 @@ class _ScanDetailCard extends ConsumerWidget {
                     Text(
                       scan.className,
                       style: AppTypography.h3.copyWith(
-                        color: isDark ? Colors.white : AppColors.charcoal900,
+                        fontWeight: FontWeight.w800,
+                        color: isDark ? AppColors.inkPrimaryDark : AppColors.inkPrimary,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -223,7 +242,10 @@ class _ScanDetailCard extends ConsumerWidget {
                     const SizedBox(height: 2),
                     Text(
                       '${formatScanDateTime(scan.scannedAt)} · ${(scan.confidence * 100).toStringAsFixed(0)}% Confidence',
-                      style: AppTypography.caption.copyWith(color: AppColors.charcoal400),
+                      style: AppTypography.caption.copyWith(
+                        color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ],
                 ),
@@ -231,7 +253,7 @@ class _ScanDetailCard extends ConsumerWidget {
               IconButton(
                 icon: const Icon(Icons.close_rounded, size: 20),
                 onPressed: onClose,
-                color: AppColors.charcoal400,
+                color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
               ),
             ],
           ),

@@ -84,13 +84,22 @@ class _OcrScreenState extends ConsumerState<OcrScreen> {
     final hasFields = _fields != null;
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surface,
+      backgroundColor: isDark ? AppColors.canvasDark : AppColors.canvas,
       appBar: AppBar(
+        backgroundColor: isDark ? AppColors.canvasDark : AppColors.canvas,
+        elevation: 0,
+        scrolledUnderElevation: 0,
         title: Row(
           children: [
             MaizeGuardLogo(size: 22, isDark: isDark),
             const SizedBox(width: AppSpacing.sm),
-            const Text('Seed Bag Label OCR Scanner'),
+            Text(
+              'Seed Bag Label OCR Scanner',
+              style: AppTypography.h3.copyWith(
+                fontWeight: FontWeight.w800,
+                color: isDark ? AppColors.inkPrimaryDark : AppColors.inkPrimary,
+              ),
+            ),
           ],
         ),
       ),
@@ -102,13 +111,16 @@ class _OcrScreenState extends ConsumerState<OcrScreen> {
             Container(
               padding: const EdgeInsets.all(AppSpacing.md),
               decoration: BoxDecoration(
-                color: AppColors.healthy.withValues(alpha: 0.12),
-                borderRadius: AppRadii.md,
-                border: Border.all(color: AppColors.healthy.withValues(alpha: 0.4)),
+                color: isDark ? AppColors.folderGreen.withValues(alpha: 0.25) : AppColors.folderGreenLight,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: isDark ? AppColors.folderGreen.withValues(alpha: 0.4) : AppColors.folderGreen,
+                  width: 1.0,
+                ),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.check_circle_rounded, color: AppColors.healthy, size: 22),
+                  const Icon(Icons.check_circle_rounded, color: AppColors.folderGreen, size: 22),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Column(
@@ -117,14 +129,14 @@ class _OcrScreenState extends ConsumerState<OcrScreen> {
                         Text(
                           'Seed Metadata Active',
                           style: AppTypography.bodySmall.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.healthy,
+                            fontWeight: FontWeight.w800,
+                            color: isDark ? Colors.white : const Color(0xFF065F46),
                           ),
                         ),
                         Text(
                           'Linked: ${pending.cropVariety ?? "Unknown Variety"}',
                           style: AppTypography.caption.copyWith(
-                            color: isDark ? AppColors.charcoal300 : AppColors.charcoal700,
+                            color: isDark ? AppColors.inkSecondaryDark : AppColors.inkSecondary,
                           ),
                         ),
                       ],
@@ -132,7 +144,7 @@ class _OcrScreenState extends ConsumerState<OcrScreen> {
                   ),
                   TextButton(
                     onPressed: () => ref.read(pendingOcrProvider.notifier).state = null,
-                    child: const Text('Clear', style: TextStyle(color: AppColors.danger)),
+                    child: const Text('Clear', style: TextStyle(color: AppColors.folderCoral, fontWeight: FontWeight.w700)),
                   ),
                 ],
               ),
@@ -142,13 +154,17 @@ class _OcrScreenState extends ConsumerState<OcrScreen> {
 
           // Guidance Card
           AppCard(
+            surfaceColor: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
+            borderColor: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
+            borderRadius: BorderRadius.circular(24),
+            padding: const EdgeInsets.all(AppSpacing.md),
             child: Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(8),
+                  padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: AppColors.emeraldBase.withValues(alpha: 0.15),
-                    borderRadius: AppRadii.sm,
+                    color: isDark ? AppColors.folderGreen.withValues(alpha: 0.25) : AppColors.folderGreenLight,
+                    borderRadius: BorderRadius.circular(14),
                   ),
                   child: const MaizeGuardLogo(size: 24, isDark: false),
                 ),
@@ -157,7 +173,7 @@ class _OcrScreenState extends ConsumerState<OcrScreen> {
                   child: Text(
                     'Capture the printed label on your certified maize seed package to automatically read the crop variety, seed lot batch number, and planting date.',
                     style: AppTypography.bodySmall.copyWith(
-                      color: isDark ? AppColors.charcoal300 : AppColors.charcoal700,
+                      color: isDark ? AppColors.inkSecondaryDark : AppColors.inkSecondary,
                       height: 1.5,
                     ),
                   ),
@@ -221,14 +237,26 @@ class _OcrScreenState extends ConsumerState<OcrScreen> {
           if (hasFields) ...[
             const SizedBox(height: AppSpacing.lg),
             AppCard(
+              surfaceColor: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
+              borderColor: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
+              borderRadius: BorderRadius.circular(24),
+              padding: const EdgeInsets.all(AppSpacing.md),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Extracted Agronomic Metadata', style: AppTypography.h3),
+                  Text(
+                    'Extracted Agronomic Metadata',
+                    style: AppTypography.h3.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: isDark ? AppColors.inkPrimaryDark : AppColors.inkPrimary,
+                    ),
+                  ),
                   const SizedBox(height: 4),
                   Text(
                     'Review and adjust values below prior to linking to field scan:',
-                    style: AppTypography.caption.copyWith(color: AppColors.charcoal500),
+                    style: AppTypography.caption.copyWith(
+                      color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.md),
                   AppTextField(
@@ -259,7 +287,7 @@ class _OcrScreenState extends ConsumerState<OcrScreen> {
                   AppButton(
                     label: 'Attach Seed Metadata to Next Scan',
                     icon: Icons.link_rounded,
-                    backgroundColor: AppColors.emeraldBase,
+                    backgroundColor: AppColors.folderGreen,
                     onPressed: _attach,
                   ),
                 ],
@@ -267,17 +295,29 @@ class _OcrScreenState extends ConsumerState<OcrScreen> {
             ),
             const SizedBox(height: AppSpacing.md),
             AppCard(
+              surfaceColor: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
+              borderColor: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
+              borderRadius: BorderRadius.circular(24),
+              padding: const EdgeInsets.all(AppSpacing.md),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     'RAW DETECTED TEXT STREAM',
-                    style: AppTypography.overline.copyWith(color: AppColors.charcoal500),
+                    style: AppTypography.overline.copyWith(
+                      color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
+                      letterSpacing: 1.1,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   SelectableText(
                     _fields!.rawText.isEmpty ? '(No textual patterns recognized)' : _fields!.rawText,
-                    style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 11,
+                      color: isDark ? AppColors.inkSecondaryDark : AppColors.inkSecondary,
+                    ),
                   ),
                 ],
               ),

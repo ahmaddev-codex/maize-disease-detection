@@ -26,7 +26,7 @@ abstract class AppTypography {
     return GoogleFonts.dmSansTextTheme().copyWith(
       displayLarge: GoogleFonts.dmSans(
         fontSize: 38,
-        fontWeight: FontWeight.w900,
+        fontWeight: FontWeight.w800,
         color: primary,
         letterSpacing: -1.2,
       ),
@@ -127,7 +127,7 @@ abstract class AppTypography {
   // ── Static TextStyles for Direct UI Access ────────────────────────────────
   static TextStyle get displayLarge => GoogleFonts.dmSans(
         fontSize: 38,
-        fontWeight: FontWeight.w900,
+        fontWeight: FontWeight.w800,
         letterSpacing: -1.2,
       );
 
@@ -139,7 +139,7 @@ abstract class AppTypography {
 
   static TextStyle get h1 => GoogleFonts.dmSans(
         fontSize: 32,
-        fontWeight: FontWeight.w900,
+        fontWeight: FontWeight.w800,
         letterSpacing: -0.8,
       );
 

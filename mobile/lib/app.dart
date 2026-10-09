@@ -67,42 +67,38 @@ class _MainShell extends ConsumerWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surface,
+      backgroundColor: isDark ? AppColors.canvasDark : AppColors.canvas,
       body: child,
-      bottomNavigationBar: _GroundedAgTechNav(tabIndex: tabIndex, isDark: isDark),
+      bottomNavigationBar: _TactileFloatingNav(tabIndex: tabIndex, isDark: isDark),
     );
   }
 }
 
-class _GroundedAgTechNav extends StatelessWidget {
+class _TactileFloatingNav extends StatelessWidget {
   final int tabIndex;
   final bool isDark;
 
-  const _GroundedAgTechNav({required this.tabIndex, required this.isDark});
+  const _TactileFloatingNav({required this.tabIndex, required this.isDark});
 
   @override
   Widget build(BuildContext context) {
-    final navBg = isDark ? AppColors.surfaceDark : Colors.white;
-    final borderColor = isDark ? AppColors.charcoal800 : AppColors.charcoal200;
-
     return Container(
-      decoration: BoxDecoration(
-        color: navBg,
-        border: Border(
-          top: BorderSide(color: borderColor, width: 1),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, -3),
-          ),
-        ],
-      ),
+      color: Colors.transparent,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: SafeArea(
         top: false,
-        child: SizedBox(
+        child: Container(
           height: 64,
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
+            borderRadius: BorderRadius.circular(32),
+            border: Border.all(
+              color: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
+              width: 1.0,
+            ),
+            boxShadow: AppColors.dockShadow,
+          ),
           child: Row(
             children: [
               _NavItem(
@@ -119,7 +115,7 @@ class _GroundedAgTechNav extends StatelessWidget {
                 route: '/history',
                 isSelected: tabIndex == 1,
               ),
-              // Prominent Elevated Scan Trigger
+              // Prominent Tactile Scan Trigger
               const _CenterScanTrigger(),
               _NavItem(
                 icon: Icons.analytics_outlined,
@@ -161,26 +157,22 @@ class _CenterScanTrigger extends ConsumerWidget {
                 )
             : () => context.push('/camera'),
         child: Container(
-          width: 52,
-          height: 52,
+          width: 48,
+          height: 48,
           decoration: BoxDecoration(
-            color: AppColors.primary,
+            color: AppColors.folderGreen,
             shape: BoxShape.circle,
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.3),
-              width: 2,
-            ),
-            boxShadow: const [
+            boxShadow: [
               BoxShadow(
-                color: Color(0x22000000),
+                color: AppColors.folderGreen.withValues(alpha: 0.35),
                 blurRadius: 8,
-                offset: Offset(0, 3),
+                offset: const Offset(0, 3),
               ),
             ],
           ),
           child: const Center(
             child: MaizeGuardLogo(
-              size: 26,
+              size: 24,
               isDark: true,
             ),
           ),
@@ -207,30 +199,46 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const activeColor = AppColors.emeraldBase;
-    const inactiveColor = AppColors.charcoal400;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final activeBg = isDark ? AppColors.obsidianSurfaceMuted : AppColors.folderGreenLight;
+    final activeFg = isDark ? Colors.white : const Color(0xFF065F46);
+    final inactiveFg = isDark ? AppColors.inkMutedDark : AppColors.inkMuted;
 
     return Expanded(
       child: InkWell(
         onTap: () => context.go(route),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              isSelected ? activeIcon : icon,
-              color: isSelected ? activeColor : inactiveColor,
-              size: 24,
+        borderRadius: BorderRadius.circular(20),
+        child: Center(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: EdgeInsets.symmetric(
+              horizontal: isSelected ? 8 : 4,
+              vertical: 4,
             ),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              style: AppTypography.caption.copyWith(
-                fontSize: 10,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                color: isSelected ? activeColor : inactiveColor,
-              ),
+            decoration: BoxDecoration(
+              color: isSelected ? activeBg : Colors.transparent,
+              borderRadius: BorderRadius.circular(18),
             ),
-          ],
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  isSelected ? activeIcon : icon,
+                  color: isSelected ? activeFg : inactiveFg,
+                  size: 20,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  style: AppTypography.caption.copyWith(
+                    fontSize: 9.5,
+                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                    color: isSelected ? activeFg : inactiveFg,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
