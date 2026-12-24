@@ -61,11 +61,6 @@ def encode(fields: dict) -> np.ndarray:
     return vec
 
 
-def encode_batch(fields_list: list) -> np.ndarray:
-    """Encode a list of field dicts → shape (N, METADATA_DIM)."""
-    return np.stack([encode(f) for f in fields_list], axis=0)
-
-
 # ── Helpers ────────────────────────────────────────────────────────────────────
 
 def _variety_index(variety) -> Optional[int]:

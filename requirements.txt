@@ -9,7 +9,6 @@ Pillow>=10.3.0
 
 # OCR
 pytesseract>=0.3.10
-fuzzywuzzy>=0.18.0
 python-Levenshtein>=0.25.1
 
 # Data / visualisation
@@ -29,12 +28,9 @@ gevent-websocket>=0.10.1
 # Notebooks, tests and dataset download
 ipykernel>=6.29.0
 pytest>=8.0.0
-kaggle>=1.6.0
 kagglehub>=0.2.0
 
 # Utilities
-tqdm>=4.66.0
-pyyaml>=6.0.0
 requests>=2.31.0
 
 # ── Drone / MAVLink (Phase 5 live connection) ─────────────────────────────────

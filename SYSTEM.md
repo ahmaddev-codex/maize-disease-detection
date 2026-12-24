@@ -148,7 +148,6 @@ maize-disease-detection/
 ├── run_all.sh          # Full pipeline: Phases 1 → 2 → 3 → 4 → 5
 ├── setup_env.sh        # Python venv creation + pip install
 ├── requirements.txt
-├── PLAN.md             # Build tracker (task checklist)
 └── SYSTEM.md           # This file
 ```
 
@@ -595,7 +594,7 @@ Key packages:
 | keras | 3.x | Model definition |
 | opencv-python | 4.9+ | Image preprocessing |
 | pytesseract | 0.3.10 | OCR (requires tesseract 5 binary) |
-| fuzzywuzzy | 0.18.0 | Variety name matching |
+| python-Levenshtein | 0.25.1 | Variety name matching |
 | tflite-runtime | latest | UAV companion computer inference |
 | folium | latest | UAV interactive heatmap |
 | rasterio | optional | GeoTIFF orthomosaic loading |
