@@ -7,6 +7,7 @@ Usage in Colab:
     python scripts/train_colab.py
 """
 
+import json
 import os
 import sys
 import shutil
@@ -53,6 +54,16 @@ def main():
         f"--check-duplicates"
     )
 
+    # Drop the previous run's scores so a run that stops halfway cannot mix with them.
+    metrics_path = "models/exports/metrics.json"
+    if os.path.exists(metrics_path):
+        with open(metrics_path) as f:
+            metrics = json.load(f)
+        metrics.pop("models", None)
+        metrics.pop("fusion_ablation", None)
+        with open(metrics_path, "w") as f:
+            json.dump(metrics, f, indent=2)
+
     # 3. Train Phase 1 CNN with improved transfer learning
     backbone = os.environ.get("MAIZE_BACKBONE", "efficientnetb3")
     print(f"\n[3/5] Training {backbone} (Stage 1 Head + Stage 2 Deep Fine-Tuning)...")
@@ -72,13 +83,12 @@ def main():
         f"--patience 15"
     )
 
-    # 4. Evaluate Keras model on held-out test split (with TTA)
-    print("\n[4/5] Evaluating Keras model on held-out test split with TTA...")
+    # 4. Evaluate Keras model on held-out test split. No TTA: the app does not use it.
+    print("\n[4/5] Evaluating Keras model on held-out test split...")
     run(
         f"{sys.executable} -m src.phase1_cnn.evaluate "
         f"--model models/exports/efficientnetb3_maize.keras "
-        f"--csv data/annotations/labels.csv "
-        f"--tta"
+        f"--csv data/annotations/labels.csv"
     )
 
     # 5. Convert to TFLite (FP16 + INT8) and evaluate both
@@ -94,8 +104,14 @@ def main():
         f"{sys.executable} -m src.phase4_edge.evaluate_tflite "
         f"--model models/exports/efficientnetb3_maize_fp16.tflite "
         f"--model models/exports/efficientnetb3_maize_int8.tflite "
-        f"--csv data/annotations/labels.csv "
-        f"--tta"
+        f"--csv data/annotations/labels.csv"
+    )
+
+    # Ablation on this same model, so its baseline matches the reported one.
+    run(
+        f"{sys.executable} -m src.phase3_fusion.ablation "
+        f"--cnn-weights models/exports/efficientnetb3_maize.keras "
+        f"--epochs 3"
     )
 
     print("\n" + "=" * 70)

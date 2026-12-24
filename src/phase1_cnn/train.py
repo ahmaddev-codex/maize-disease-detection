@@ -5,13 +5,17 @@ Run:
 
 Two-stage training:
   Stage 1 — frozen base, 20 epochs, lr=1e-3  (train head only)
-  Stage 2 — unfreeze top layers, 30 epochs, lr=1e-5  (fine-tune end-to-end)
+  Stage 2 — unfreeze top layers, 30 epochs, lr=3e-5  (fine-tune end-to-end)
 
 Target: ≥90% validation accuracy on 4-class PlantVillage maize dataset.
 """
 
 import os
+import json
 import argparse
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 import tensorflow as tf
 
 from src.phase1_cnn.data_pipeline import build_datasets, build_datasets_from_directory
@@ -60,9 +64,35 @@ def get_callbacks(stage: int, patience: int = 10) -> list:
     ]
 
 
+# ── Training history ───────────────────────────────────────────────────────────
+
+def save_history(stage1: dict, stage2: dict, settings: dict, out_dir: str) -> None:
+    """Write training_history.json and training_curves.png beside the exported model."""
+    # Keras also logs learning_rate as numpy floats, which json cannot write.
+    stages = [{k: [float(x) for x in v] for k, v in h.items()} for h in (stage1, stage2)]
+    with open(os.path.join(out_dir, "training_history.json"), "w") as f:
+        json.dump({"settings": settings, "stage1": stages[0], "stage2": stages[1]}, f, indent=2)
+        f.write("\n")
+
+    boundary = len(stages[0]["loss"])
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4))
+    for ax, key, label in zip(axes, ("accuracy", "loss"), ("Accuracy", "Loss")):
+        for prefix, name, style in (("", "Training", "-"), ("val_", "Validation", "--")):
+            values = stages[0][prefix + key] + stages[1][prefix + key]
+            ax.plot(range(1, len(values) + 1), values, style, label=name)
+        ax.axvline(boundary + 0.5, color="grey", linestyle=":", label="Fine-tuning starts")
+        ax.set_xlabel("Epoch")
+        ax.set_ylabel(label)
+        ax.legend()
+    fig.tight_layout()
+    fig.savefig(os.path.join(out_dir, "training_curves.png"), dpi=300)
+    plt.close(fig)
+
+
 # ── Training ───────────────────────────────────────────────────────────────────
 
 def train(args):
+    tf.keras.utils.set_random_seed(42)
     use_one_hot = args.one_hot or args.label_smoothing > 0 or args.mix != "none"
 
     # Load data
@@ -143,9 +173,13 @@ def train(args):
     if os.path.exists(tmp_weights):
         os.remove(tmp_weights)
 
+    # Saved before export so a failed export cannot lose the curves.
+    export_dir = os.path.dirname(args.export or EXPORT_PATH)
+    os.makedirs(export_dir, exist_ok=True)
+    save_history(history1.history, history2.history, vars(args), export_dir)
+
     # ── Export ──────────────────────────────────────────────────────────────
     export_path = args.export or EXPORT_PATH
-    os.makedirs(os.path.dirname(export_path), exist_ok=True)
     model.save(export_path)
     print(f"\nModel saved → {export_path}")
 

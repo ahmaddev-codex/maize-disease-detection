@@ -4,6 +4,7 @@ Loads a trained model and a test dataset, then prints:
   - Overall accuracy
   - Per-class classification report
   - Confusion matrix (saved to models/exports/)
+and records the same numbers in models/exports/metrics.json.
 
 Run:
     python -m src.phase1_cnn.evaluate --model models/exports/efficientnetb3_maize.keras
@@ -18,6 +19,7 @@ import seaborn as sns
 from sklearn.metrics import classification_report, confusion_matrix
 
 from src.phase1_cnn.data_pipeline import build_datasets, CLASS_NAMES
+from src.phase4_edge.evaluate_tflite import merge_metrics
 
 EXPORT_DIR = "models/exports"
 
@@ -51,10 +53,27 @@ def evaluate(model_path: str, csv_path: str, batch_size: int = 32, tta: bool = F
     # Per-class report
     print("\nClassification Report:")
     print(classification_report(y_true, y_pred, target_names=CLASS_NAMES))
+    report = classification_report(y_true, y_pred, target_names=CLASS_NAMES, output_dict=True)
 
     # Confusion matrix
     cm = confusion_matrix(y_true, y_pred)
     _plot_confusion_matrix(cm)
+
+    merge_metrics(os.path.join(EXPORT_DIR, "metrics.json"), os.path.basename(model_path), "keras", {
+        "n": len(y_true),
+        "accuracy": round(float(acc), 4),
+        "tta": tta,
+        "per_class": {
+            name: {
+                "precision": round(report[name]["precision"], 4),
+                "recall": round(report[name]["recall"], 4),
+                "f1": round(report[name]["f1-score"], 4),
+                "support": int(report[name]["support"]),
+            }
+            for name in CLASS_NAMES
+        },
+        "confusion_matrix": cm.tolist(),
+    })
 
     return acc, y_true, y_pred
 
@@ -69,7 +88,7 @@ def _plot_confusion_matrix(cm: np.ndarray):
     )
     ax.set_xlabel("Predicted")
     ax.set_ylabel("True")
-    ax.set_title("Confusion Matrix — Phase 1 CNN")
+    ax.set_title("Confusion Matrix — EfficientNetB3")
     save_path = os.path.join(EXPORT_DIR, "confusion_matrix_phase1.png")
     fig.savefig(save_path, bbox_inches="tight", dpi=150)
     print(f"Confusion matrix saved → {save_path}")
