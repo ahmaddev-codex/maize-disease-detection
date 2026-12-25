@@ -108,13 +108,13 @@ On Android and iOS, OCR is performed on-device using Google's ML Kit Text Recogn
 
 After OCR, a rule-based extraction layer parses the raw text output to recover three fields:
 
-- **Crop Variety**: Substring matching and fuzzy word-token overlap against a curated list of 13 known Nigerian maize varieties: SAMMAZ 15, 17, 29, 34, 50; OBA SUPER 2; EVDT 99; POOL 16 DT; TZEE-W; ABA WHITE; ACROSS 97; SUWAN 1; EARLY THRIVING.
+- **Crop Variety**: Fuzzy word-by-word matching against a list of 233 maize variety names: the 225 maize entries in the NACGRAB catalogue of released varieties (April 2026) and eight names from the project's original list that are not in the catalogue under those names. Numbers and variety codes must match exactly.
 - **Batch Number**: Regular expressions for patterns including `BN-YYYY-NNN`, `BATCH NO: ...`, and `LOT #...`.
 - **Planting Date**: Multi-format date parsing for DD/MM/YYYY, YYYY-MM-DD, and textual formats such as "15 March 2024".
 
 The extracted fields are encoded into a 17-dimensional metadata vector for fusion with CNN features in Phase 3:
 
-- Indices 0–12: One-hot encoding of known variety (13 classes)
+- Indices 0–12: One-hot encoding of the 13 varieties in the project's original list (all zeros for any other variety)
 - **Index 13:** Binary flag; batch number present
 - Index 14: Batch year normalised (year / 2030)
 - Indices 15–16: Planting month encoded as sin/cos (cyclical encoding to preserve month continuity)

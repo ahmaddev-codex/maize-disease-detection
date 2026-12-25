@@ -28,6 +28,12 @@ Stage 1 stopped after 17 epochs, with a best validation accuracy of 94.27% at ep
 
 ![Training curves](figures/figure2_training_curves.png)
 
+The confusion matrix below shows how the Keras model classified the 628 test images. Rows are the true class and columns are the predicted class. The model made 13 errors. Nine were between NCLB and GLS: six NCLB leaves were read as GLS and three GLS leaves as NCLB. The other four were Rust leaves, three read as NCLB and one as GLS. No healthy leaf was called diseased, and no diseased leaf was called healthy. The FP16 model used in the application gives the same matrix except that one more Rust leaf is read as GLS.
+
+![Confusion matrix of the Keras model on the test set](figures/figure4_confusion_matrix.png)
+
+Fig 4.2.2 Confusion Matrix of the Keras Model on the Test Set
+
 ### 4.2.3 Class Imbalance Handling
 
 The GLS class (573 images against 1,306 for Rust) required explicit imbalance handling. Per-class weights derived from scikit-learn's balanced strategy ensured that misclassifying a GLS leaf incurred a proportionally higher loss contribution than misclassifying a Rust leaf. With this weighting, GLS reached a recall of 0.965 under FP16 and 0.826 under INT8. No unweighted model was trained, so the effect of the weighting alone was not measured.
