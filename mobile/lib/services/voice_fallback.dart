@@ -31,6 +31,6 @@ String friendlyVoiceError(Object error) {
 }
 
 /// Warns that [lang] may stay silent, or null when it can be spoken. Few phones
-/// have a Yoruba, Igbo or Hausa voice of their own.
-String? voiceGap(DisplayLanguage lang, {required bool hasYarnKey}) =>
-    hasYarnKey || lang.isEnglish ? null : 'The voice may not work in ${lang.nativeName} yet.';
+/// have a Yoruba, Igbo or Hausa voice of their own; the server ([online]) does.
+String? voiceGap(DisplayLanguage lang, {required bool online}) =>
+    online || lang.isEnglish ? null : 'The voice may not work in ${lang.nativeName} yet.';

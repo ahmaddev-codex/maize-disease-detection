@@ -416,7 +416,7 @@ key the farmer supplies.
 | Live camera | ✅ | ✅ |
 | Gallery picker | ✅ | ✅ |
 | OCR seed scanner | ✅ | ✅ |
-| Generated advice (Groq) | needs key + network | needs key + network |
+| Generated advice (Groq) | needs server + network | needs server + network |
 | Yoruba / Igbo / Hausa speech | YarnGPT, else device voice | YarnGPT, else device voice |
 
 ### Architecture
@@ -456,9 +456,10 @@ flutter pub get
 flutter run --dart-define-from-file=.env.json
 ```
 
-`.env.json` is optional: without keys the app still classifies, and the
-advice card says it is using the built-in rules. Release builds ship with no
-keys at all (ADR-003).
+`.env.json` holds one optional value, `API_BASE_URL`: the address of the
+server in `server/`, which holds the Groq and YarnGPT keys. Without it the app
+still classifies, and the advice card says it is using the built-in rules. The
+app contains no keys (ADR-003).
 
 ### Inference Pipeline Detail
 

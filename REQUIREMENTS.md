@@ -109,21 +109,21 @@ A mobile application running a quantised EfficientNetB3 model fully on-device (n
 
 | ID | Requirement | Priority |
 |---|---|---|
-| FR-27 | The app SHALL generate agronomic recommendations using an on-device rule engine when no API key is configured | Must Have |
-| FR-28 | When a Groq API key is configured, the app SHALL send a diagnosis-appropriate prompt to Groq and display the response as plain text, naming the model that answered | Should Have |
+| FR-27 | The app SHALL generate agronomic recommendations using an on-device rule engine when the server cannot be reached or is not configured | Must Have |
+| FR-28 | When the MaizeGuard server can be reached, the app SHALL request advice for the diagnosis from it (the server asks Groq) and display the response as plain text, naming the model that answered | Should Have |
 | FR-28a | The app SHALL show, for every advisory, whether it came from a model or from the built-in rules, and why the built-in rules were used | Must Have |
 | FR-28b | No advisory — generated or built-in — SHALL state a dose, rate or mixing ratio; these SHALL be referred to the product label and to an extension officer | Must Have |
 | FR-28c | For a healthy leaf the app SHALL state that no fungicide is needed; below the low-confidence threshold it SHALL ask for a better photograph and name no chemical | Must Have |
 | FR-28d | Advice SHALL be stored with the scan and reused for the same scan and language, so reopening a scan issues no further request | Should Have |
 | FR-29 | On-device recommendations SHALL account for: disease class, confidence level, scan trend (worsening/stable/improving), Nigerian farming season (main/off/dry), and specific fungicide options available in Nigeria | Must Have |
-| FR-30 | API keys SHALL be stored in platform secure storage (Android Keystore / iOS Keychain), never in plain text, and release builds SHALL ship with no key of the project's own (ADR-003) | Must Have |
+| FR-30 | Provider API keys SHALL be held only by the server; the app SHALL contain no key and SHALL NOT ask the user for one (ADR-003) | Must Have |
 
 ### 3.8 Settings
 
 | ID | Requirement | Priority |
 |---|---|---|
 | FR-31 | The app SHALL support light and dark mode themes | Should Have |
-| FR-32 | The user SHALL be able to save or clear the Groq and YarnGPT keys from settings, and a cleared key SHALL stay cleared across launches | Must Have |
+| FR-32 | The server SHALL build prompts from fixed lists, limit requests per address and cap paid calls per day | Must Have |
 | FR-33 | The settings screen SHALL display model status and metadata (model name, size, class count) | Should Have |
 
 ---
@@ -169,8 +169,8 @@ A mobile application running a quantised EfficientNetB3 model fully on-device (n
 
 | ID | Requirement |
 |---|---|
-| NFR-16 | API keys SHALL be stored using Android Keystore-backed secure storage, never in SharedPreferences or plain files |
-| NFR-17 | All network communication (Groq, YarnGPT, OpenStreetMap tiles) SHALL use HTTPS only |
+| NFR-16 | API keys SHALL be stored as encrypted server secrets, never in the app, the repository or plain files |
+| NFR-17 | All network communication (MaizeGuard server, Groq, YarnGPT, OpenStreetMap tiles) SHALL use HTTPS only |
 | NFR-18 | The app SHALL NOT transmit captured images to external servers |
 
 ### 4.6 Usability
@@ -353,13 +353,13 @@ Fusion:
 │  classifier_postprocess.dart — dequantise + renormalise │
 │  ocr_service.dart + ocr_parser.dart — ML Kit + parsing  │
 │  recommendation_engine.dart — built-in rules            │
-│  ai_advisor.dart — Groq client, reports its source      │
+│  ai_advisor.dart — server client, reports its source    │
 │  location_service.dart — GPS tagging                    │
 ├─────────────────────────────────────────────────────────┤
 │  DATA LAYER                                              │
 │  sqflite (local SQLite) — scan_records table (v3)       │
 │  SharedPreferences — theme, language, flags             │
-│  flutter_secure_storage — Groq and YarnGPT keys         │
+│  server/ (Cloudflare Worker) — Groq and YarnGPT keys    │
 │  tflite_flutter — model in memory                       │
 ├─────────────────────────────────────────────────────────┤
 │  ML CORE                                                 │
@@ -383,7 +383,7 @@ Fusion:
 | Maps | flutter_map + OpenStreetMap tiles | ^7 |
 | Navigation | go_router | ^14 |
 | State management | Riverpod | ^2 |
-| Secure storage | flutter_secure_storage | ^9 |
+| Key-holding server | Cloudflare Workers | — |
 | GPS | geolocator | ^13 |
 | Speech | flutter_tts (device) + YarnGPT (Nigerian languages) | ^4 |
 | ML training | TensorFlow / Keras | 2.16.2 |
@@ -405,7 +405,7 @@ Fusion:
          → SQLite INSERT scan_records
          → Navigate to Result screen
          → (Optional) Navigate to Recommendation
-         → ai_advisor (Groq when a key and a connection exist, else built-in rules)
+         → ai_advisor (the server when it can be reached, else built-in rules)
 ```
 
 **OCR Flow:**
@@ -490,13 +490,13 @@ Classifier  Pipeline    Model       Deployment   Integration
 Present the four-layer architecture diagram from Section 7.1 with explanations:
 - **Presentation Layer** — Flutter UI, handles user interaction, camera, display
 - **Business Logic Layer** — Services that orchestrate inference, OCR, database operations, and AI advice
-- **Data Layer** — Local SQLite for persistence, secure storage for API keys, in-memory TFLite model
+- **Data Layer** — Local SQLite for persistence, in-memory TFLite model
 - **ML Core** — Quantised TFLite models bundled with the APK
 
 #### 9.2 Data Flow Diagram (DFD)
 
 **Level 0 (Context Diagram):**
-- External entities: Farmer, PlantVillage Dataset, Groq API, YarnGPT API
+- External entities: Farmer, PlantVillage Dataset, MaizeGuard server (Groq and YarnGPT APIs behind it)
 - System: MaizeGuard
 - Flows: Image → MaizeGuard → Disease Report; Training Data → MaizeGuard (model training)
 
@@ -588,7 +588,7 @@ Tesseract 5 uses a Long Short-Term Memory (LSTM) recurrent neural network for se
 | History Screen | Filterable list with disease colour labels, GPS icon, confidence | Full audit trail of all scans |
 | Map Screen | OSM map with coloured disease markers | Spatial disease distribution across the farm |
 | Recommendation | Built-in vs generated advice, with the source named on the card | Two-source advice system explained |
-| Settings | Dark/light toggle, API key input, model metadata | User control and transparency |
+| Settings | Dark/light toggle, language, model metadata | User control and transparency |
 
 #### 9.10 Model Training, Testing and Evaluation Results (Data-Driven Project)
 

@@ -57,7 +57,7 @@ class FakeDatabaseService implements DatabaseService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// Records advice requests instead of calling Groq.
+/// Records advice requests instead of calling the server.
 class FakeAiAdvisor implements AiAdvisor {
   final List<({int classId, String? cropVariety})> calls = [];
 
@@ -66,7 +66,7 @@ class FakeAiAdvisor implements AiAdvisor {
     required int classId,
     required double confidence,
     required String? cropVariety,
-    String? apiKey,
+    required String? baseUrl,
     String language = 'English',
   }) async {
     calls.add((classId: classId, cropVariety: cropVariety));

@@ -88,7 +88,7 @@ class _Choices extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = UiColors.of(context);
-    final hasYarnKey = ref.watch(yarnGptKeyProvider) != null;
+    final online = ref.watch(apiBaseUrlProvider) != null;
     return Column(
       children: [
         for (final l in DisplayLanguage.values)
@@ -109,7 +109,7 @@ class _Choices extends ConsumerWidget {
                           Text(l.nativeName,
                               style: UiText.heading
                                   .copyWith(color: l == current ? UiColors.ink : c.text)),
-                          if (voiceGap(l, hasYarnKey: hasYarnKey) case final gap?)
+                          if (voiceGap(l, online: online) case final gap?)
                             Text(gap,
                                 style: UiText.label.copyWith(
                                     color: l == current ? UiColors.ink : c.textSecondary)),

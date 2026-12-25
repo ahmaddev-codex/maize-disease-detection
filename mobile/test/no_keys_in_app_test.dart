@@ -3,47 +3,11 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:maizeguard/config/app_env.dart';
-import 'package:maizeguard/providers/app_provider.dart';
 import 'package:maizeguard/screens/settings_screen.dart';
 
-/// Keys are configured exclusively via the environment (.env.json / --dart-define).
-/// The client UI does not accept, store, or manage farmer/developer secrets.
+/// The Groq and YarnGPT keys live on the server only (ADR-003).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-
-  test('groqKeyProvider defaults to AppEnv.groqApiKey or null', () {
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
-
-    final expected = AppEnv.groqApiKey.trim().isNotEmpty
-        ? AppEnv.groqApiKey.trim()
-        : null;
-    expect(container.read(groqKeyProvider), expected);
-  });
-
-  test('yarnGptKeyProvider defaults to AppEnv.yarnGptApiKey or null', () {
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
-
-    final expected = AppEnv.yarnGptApiKey.trim().isNotEmpty
-        ? AppEnv.yarnGptApiKey.trim()
-        : null;
-    expect(container.read(yarnGptKeyProvider), expected);
-  });
-
-  test('groq and yarn providers can be cleanly overridden in test scopes', () {
-    final container = ProviderContainer(
-      overrides: [
-        groqKeyProvider.overrideWithValue('gsk_test_override'),
-        yarnGptKeyProvider.overrideWithValue('yarn_test_override'),
-      ],
-    );
-    addTearDown(container.dispose);
-
-    expect(container.read(groqKeyProvider), 'gsk_test_override');
-    expect(container.read(yarnGptKeyProvider), 'yarn_test_override');
-  });
 
   testWidgets('SettingsScreen contains no input textfields for API keys', (tester) async {
     await tester.pumpWidget(
@@ -82,10 +46,14 @@ void main() {
     expect(offenders, isEmpty, reason: 'these files reference a developer path');
   });
 
-  test('no key material is printed at startup', () {
-    final main = File('lib/main.dart').readAsStringSync();
-    expect(main.contains('groqApiKey.length'), isFalse);
-    expect(main.contains('yarnGptApiKey.length'), isFalse);
+  test('the app holds no key and never calls Groq or YarnGPT itself', () {
+    for (final entity in Directory('lib').listSync(recursive: true)) {
+      if (entity is! File || !entity.path.endsWith('.dart')) continue;
+      final source = entity.readAsStringSync();
+      for (final banned in ['_API_KEY', 'api.groq.com', 'yarngpt.ai', 'Bearer ']) {
+        expect(source, isNot(contains(banned)), reason: '${entity.path} contains $banned');
+      }
+    }
+    expect(File('.env.json.example').readAsStringSync(), isNot(contains('_KEY')));
   });
 }
-

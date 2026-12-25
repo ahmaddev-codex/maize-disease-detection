@@ -130,20 +130,12 @@ final isDarkModeProvider = StateNotifierProvider<BoolSetting, bool>(
   (ref) => BoolSetting('dark_mode'),
 );
 
-// ── Groq API key (Primary & exclusive AI provider) ──────────────────────────────
-// Injected strictly from the build/runtime environment (.env.json via AppEnv).
-final groqKeyProvider = Provider<String?>((ref) {
-  final key = AppEnv.groqApiKey.trim();
-  return key.isNotEmpty ? key : null;
+// ── Online advice and voice ───────────────────────────────────────────────────
+/// Address of the MaizeGuard server, or null when this build has none.
+final apiBaseUrlProvider = Provider<String?>((ref) {
+  final url = AppEnv.apiBaseUrl.trim();
+  return url.isNotEmpty ? url : null;
 });
-
-// ── YarnGPT API key (Nigerian local voice TTS) ──────────────────────────────────
-// Injected strictly from the build/runtime environment (.env.json via AppEnv).
-final yarnGptKeyProvider = Provider<String?>((ref) {
-  final key = AppEnv.yarnGptApiKey.trim();
-  return key.isNotEmpty ? key : null;
-});
-
 
 // ── Display language ───────────────────────────────────────────────────────────
 enum DisplayLanguage { english, yoruba, igbo, hausa }

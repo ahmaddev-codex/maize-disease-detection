@@ -145,3 +145,7 @@ $RECYCLE.BIN/
 .claude/
 .gemini/
 .antigravity/
+
+# ── Server (Cloudflare Worker) ───────────────────────────────────────────────
+server/.dev.vars
+server/.wrangler/

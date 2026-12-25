@@ -114,7 +114,7 @@ class _LanguageCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final current = ref.watch(displayLanguageProvider);
-    final gap = voiceGap(current, hasYarnKey: ref.watch(yarnGptKeyProvider) != null);
+    final gap = voiceGap(current, online: ref.watch(apiBaseUrlProvider) != null);
     Widget choice(DisplayLanguage l) => Expanded(
           child: PillButton(
             label: l.nativeName,
@@ -198,7 +198,8 @@ class _About extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = UiColors.of(context);
-    String online(String? key) => key == null ? 'Not set up' : 'Set up. Needs internet.';
+    final online =
+        ref.watch(apiBaseUrlProvider) == null ? 'Not set up' : 'Set up. Needs internet.';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -219,12 +220,12 @@ class _About extends ConsumerWidget {
           MoreRow(
             icon: 'document-text-linear',
             title: 'More advice',
-            subtitle: online(ref.watch(groqKeyProvider)),
+            subtitle: online,
           ),
           MoreRow(
             icon: 'user-speak-linear',
             title: 'Voice in your language',
-            subtitle: online(ref.watch(yarnGptKeyProvider)),
+            subtitle: online,
           ),
         ]),
         const SizedBox(height: 12),

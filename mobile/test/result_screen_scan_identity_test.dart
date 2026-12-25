@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:maizeguard/models/scan_record.dart';
@@ -67,7 +66,6 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    FlutterSecureStorage.setMockInitialValues({});
     tmp = Directory.systemTemp.createTempSync('result_identity');
     File('${tmp.path}/a.jpg').writeAsBytesSync([0]);
     File('${tmp.path}/b.jpg').writeAsBytesSync([0]);

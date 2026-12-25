@@ -7,19 +7,17 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
-/// Wraps the YarnGPT TTS API (https://yarngpt.ai) with persistent disk caching
-/// for authentic Yoruba / Igbo / Hausa speech synthesis.
+/// Plays YarnGPT speech (Yoruba, Igbo, Hausa and English) made by the
+/// MaizeGuard server, which holds the key, with persistent disk caching.
 ///
 /// Engineering highlights:
 /// - Deterministic SHA-256 cache key based on `"$voice:$text"`.
 /// - Local filesystem audio cache in ApplicationSupport/yarn_audio_cache.
 /// - 0ms network latency on cache hits (replays, tab switches & offline access).
-/// - Completely avoids reconnecting to the YarnGPT API for previously generated audio.
+/// - Completely avoids asking the server again for previously generated audio.
 class YarnTtsService {
   static final YarnTtsService instance = YarnTtsService._();
   YarnTtsService._();
-
-  static const _endpoint = 'https://yarngpt.ai/api/v1/tts';
 
   AudioPlayer? _player;
   StreamSubscription? _completeSub;
@@ -61,8 +59,9 @@ class YarnTtsService {
   /// file immediately without making any network request.
   Future<void> speak({
     required String text,
-    required String apiKey,
-    String voice = 'Idera',
+    required String baseUrl,
+    required String language,
+    required String voice,
     void Function()? onComplete,
   }) async {
     await stop(); // Stop any active playback
@@ -76,24 +75,17 @@ class YarnTtsService {
       return;
     }
 
-    // ── 2. Cache Miss: Synthesize via YarnGPT API ──────────────────────────
-    debugPrint('[YarnTTS] Cache MISS for voice "$voice" — synthesizing via API.');
+    // ── 2. Cache Miss: Ask the server ──────────────────────────
+    debugPrint('[YarnTTS] Cache MISS for voice "$voice" — asking the server.');
 
     final response = await http.post(
-      Uri.parse(_endpoint),
-      headers: {
-        'Authorization': 'Bearer $apiKey',
-        'Content-Type': 'application/json',
-      },
-      body: jsonEncode({
-        'text': text,
-        'voice': voice,
-        'response_format': 'mp3',
-      }),
+      Uri.parse('$baseUrl/speech'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'text': text, 'language': language}),
     ).timeout(const Duration(seconds: 30));
 
     if (response.statusCode != 200) {
-      throw Exception('YarnGPT ${response.statusCode}: ${response.body}');
+      throw Exception('Speech server answered ${response.statusCode}');
     }
 
     // Write to deterministic cache file

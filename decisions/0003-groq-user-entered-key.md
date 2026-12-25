@@ -1,7 +1,7 @@
 # ADR-003: Groq as the only cloud AI provider, with user-entered keys
 
 ## Status
-Accepted
+Partly superseded on 2026-12-25: Groq is still the only advice provider, but keys are no longer entered by users. See *Update* below.
 
 ## Date
 2026-09-10
@@ -32,3 +32,11 @@ Keys come from `--dart-define-from-file=.env.json`. Values injected that way are
 - First-run AI advice requires a key or an internet connection; offline guidance must be good enough on its own (T25, T27).
 - The papers must correct the key-security statement and the provider chain (T44).
 - A release check verifies no `gsk_` string exists in the APK (T28, T49).
+
+## Update, 2026-12-25: a server holds the keys
+Farmers cannot be expected to create a Groq account, so the project provides the keys. The proxy deferred above is now built: a Cloudflare Worker in `server/`.
+
+- The app has one setting, `API_BASE_URL`, and no key. `flutter_secure_storage` and the key fields in Settings are removed.
+- The Worker writes the prompt from fixed lists, so it cannot be used as a general chat service. It rate limits each address, caps paid calls per day and caches answers.
+- Cost: a service to deploy and watch. If it is down or over its limit, the app shows the built-in advice and says why.
+- The release check stays: no `gsk_` string in the APK. Keys used in earlier builds must be replaced.

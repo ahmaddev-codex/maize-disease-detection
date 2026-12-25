@@ -193,8 +193,8 @@ void main() {
       final container = ProviderContainer(overrides: [
         databaseServiceProvider.overrideWithValue(FakeDatabaseService({1: _scan(1, 1)})),
         aiAdvisorProvider.overrideWithValue(FakeAiAdvisor()),
-        // Never the paid voice, even when a key is built in.
-        yarnGptKeyProvider.overrideWithValue(''),
+        // Never the paid voice, even when a server is set.
+        apiBaseUrlProvider.overrideWithValue(null),
       ]);
       addTearDown(container.dispose);
       container.read(readAloudProvider);

@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_tts/flutter_tts.dart';
-import '../config/app_env.dart';
 import '../constants/diseases.dart';
 import '../constants/farmer_copy.dart';
 import '../design_system/design_system.dart';
@@ -162,15 +161,16 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
       });
     }
 
-    final key = ref.read(yarnGptKeyProvider) ?? AppEnv.yarnGptApiKey;
+    final baseUrl = ref.read(apiBaseUrlProvider);
 
     _lastVoiceError = null;
-    // 1. Prioritize YarnGPT high-fidelity voice when API key is available
-    if (key.isNotEmpty) {
+    // 1. Prioritize YarnGPT high-fidelity voice when the server is set up
+    if (baseUrl != null) {
       try {
         await YarnTtsService.instance.speak(
           text: cleanText,
-          apiKey: key,
+          baseUrl: baseUrl,
+          language: lang.label,
           voice: lang.yarnVoice,
           onComplete: () {
             if (mounted && _activePlayingSection == section) {
@@ -330,10 +330,9 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
     );
   }
 
-  Future<void> _fetchGroqAdvice(
+  Future<void> _fetchAdvice(
     ClassificationResult result,
     String? variety,
-    String? groqKey,
     String language, {
     int? scanId,
   }) async {
@@ -347,7 +346,7 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
             classId: result.classId,
             confidence: result.confidence,
             cropVariety: variety,
-            apiKey: groqKey,
+            baseUrl: ref.read(apiBaseUrlProvider),
             language: language,
           );
       final text = AiAdvisor.sanitizeAiText(advice.text);
@@ -435,7 +434,6 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
     // Speech in the old language must not run on under the new one.
     ref.listen(displayLanguageProvider, (_, __) => _stopAudio());
     final lang = ref.watch(displayLanguageProvider);
-    final groqKey = ref.watch(groqKeyProvider);
     final activeScanAsync = ref.watch(activeScanRecordProvider);
 
     // Render nothing scan-specific (and start no audio or advice) until the
@@ -534,7 +532,7 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
     // Fetched without asking, but never for a photo too unclear to act on.
     final wantsAdvice = status != LeafStatus.unsure;
     void fetchAdvice() =>
-        _fetchGroqAdvice(result, cropVariety, groqKey, lang.label, scanId: scanId);
+        _fetchAdvice(result, cropVariety, lang.label, scanId: scanId);
     if (wantsAdvice && _aiAdvice == null && !_loadingAi && _aiError == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _aiAdvice == null && !_loadingAi && _aiError == null) fetchAdvice();

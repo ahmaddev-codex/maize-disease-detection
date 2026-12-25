@@ -51,8 +51,8 @@ class ClassifierService {
   }
 
   Future<void> _load() async {
-    // ADR-001: FP16 is the primary model (91.10% vs INT8 88.08% on the test
-    // split, and INT8 measured slower on CPU). INT8 is the fallback.
+    // ADR-001: FP16 is the primary model (97.77% vs INT8 96.34% on the test
+    // split). INT8 is the fallback.
     try {
       _interpreter = await _loadInterpreter(_fp16Model);
       _isInt8  = false;
