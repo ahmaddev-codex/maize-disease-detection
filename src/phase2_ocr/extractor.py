@@ -82,13 +82,16 @@ def _run_ocr(image: np.ndarray) -> str:
 
 # ── Field parsers ──────────────────────────────────────────────────────────────
 
+_GLUED_NUMBER = re.compile(r"([A-Za-z])([0-9]+)\b")
+
+
 def _words(text: str) -> List[str]:
     return [w for w in re.split(r"[^A-Z0-9]+", text.upper()) if w]
 
 
 def _word_score(word: str, target: str) -> Optional[float]:
-    """Numbers must match exactly; other words need VARIETY_SCORE_THRESHOLD similarity."""
-    if word.isdigit() or target.isdigit():
+    """Numbers and codes must match exactly; other words need VARIETY_SCORE_THRESHOLD."""
+    if word.isdigit() or any(c.isdigit() for c in target):
         return 100.0 if word == target else None
     longest = max(len(word), len(target))
     score = 100 * (1 - _levenshtein(word, target) / longest)
@@ -119,14 +122,15 @@ def _extract_variety(text: str) -> Optional[str]:
     """
     best, best_score, best_len = None, 0.0, 0
     for line in text.splitlines():
-        words = _words(line)
-        for variety in KNOWN_VARIETIES:
-            target = _words(variety)
-            score = _best_window_score(words, target)
-            if score is None:
-                continue
-            if score > best_score or (score == best_score and len(target) > best_len):
-                best, best_score, best_len = variety, score, len(target)
+        # Bags print "Super2" with no space, but "SAMMA2 15" is a misread Z: try both.
+        for words in (_words(line), _words(_GLUED_NUMBER.sub(r"\1 \2", line))):
+            for variety in KNOWN_VARIETIES:
+                target = _words(_GLUED_NUMBER.sub(r"\1 \2", variety))
+                score = _best_window_score(words, target)
+                if score is None:
+                    continue
+                if score > best_score or (score == best_score and len(target) > best_len):
+                    best, best_score, best_len = variety, score, len(target)
     return best
 
 

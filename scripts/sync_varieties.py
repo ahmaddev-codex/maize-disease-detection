@@ -26,9 +26,8 @@ HEADER = """// GENERATED FILE — do not edit by hand.
 // Source: data/reference/maize_varieties.csv (ADR-006)
 // Regenerate: python scripts/sync_varieties.py
 //
-// None of these names has been verified against a citable source yet; see the
-// `verified` column in the CSV before describing them as registered Nigerian
-// varieties or attaching a susceptibility claim to one (T53).
+// See the `verified` column in the CSV before describing a name as a registered
+// Nigerian variety. None carries a susceptibility claim (T53).
 
 const List<String> kNigerianVarieties = [
 """

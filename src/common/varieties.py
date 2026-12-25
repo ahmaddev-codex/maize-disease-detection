@@ -5,10 +5,9 @@ the two could drift apart silently. `data/reference/maize_varieties.csv` is now
 the source (ADR-006); the Dart copy is generated from it by
 `scripts/sync_varieties.py` and checked by a test in both languages.
 
-Every entry is currently `verified=no`: the names came with the original
-project and no citation was recorded. Nothing in the app or the papers may
-describe them as registered varieties, or attach a susceptibility claim to one,
-until that is checked against the NASC catalogue (T53).
+Rows marked `verified=yes` are in NACGRAB's catalogue of released varieties.
+Nothing in the app or the papers may describe the others as registered, or
+attach a susceptibility claim to any of them (T53).
 """
 from __future__ import annotations
 
@@ -37,8 +36,12 @@ def load_variety_records(path: Path = VARIETIES_CSV) -> List[Dict[str, str]]:
 
 
 def unverified_varieties(path: Path = VARIETIES_CSV) -> List[str]:
-    """Names with no citable source yet — everything, for now."""
+    """Names with no citable source yet."""
     return [r["name"].strip() for r in _rows(path) if r.get("verified", "").strip().lower() != "yes"]
 
 
 KNOWN_VARIETIES: List[str] = load_varieties()
+
+# The original list. The fusion model's input size and the synthetic tags behind
+# the reported OCR figures depend on it, so it does not grow with the catalogue.
+ORIGINAL_VARIETIES: List[str] = KNOWN_VARIETIES[:13]

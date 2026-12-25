@@ -131,20 +131,25 @@ String? parseVariety(String text, {List<String> varieties = kNigerianVarieties})
   var bestLength = 0;
 
   for (final line in text.split('\n')) {
-    final words = _words(line);
-    for (final variety in varieties) {
-      final target = _words(variety);
-      final score = _bestWindowScore(words, target);
-      if (score == null) continue;
-      if (score > bestScore || (score == bestScore && target.length > bestLength)) {
-        best = variety;
-        bestScore = score;
-        bestLength = target.length;
+    // Bags print "Super2" with no space, but "SAMMA2 15" is a misread Z: try both.
+    for (final words in [_words(line), _words(_unglue(line))]) {
+      for (final variety in varieties) {
+        final target = _words(_unglue(variety));
+        final score = _bestWindowScore(words, target);
+        if (score == null) continue;
+        if (score > bestScore || (score == bestScore && target.length > bestLength)) {
+          best = variety;
+          bestScore = score;
+          bestLength = target.length;
+        }
       }
     }
   }
   return best;
 }
+
+final _gluedNumber = RegExp(r'([A-Za-z])(\d+)\b');
+String _unglue(String s) => s.replaceAllMapped(_gluedNumber, (m) => '${m[1]} ${m[2]}');
 
 List<String> _words(String s) =>
     s.toUpperCase().split(RegExp(r'[^A-Z0-9]+')).where((w) => w.isNotEmpty).toList();
@@ -171,8 +176,8 @@ double? _bestWindowScore(List<String> words, List<String> target) {
 }
 
 double? _wordScore(String word, String target) {
-  final isNumber = RegExp(r'^\d+$');
-  if (isNumber.hasMatch(target) || isNumber.hasMatch(word)) {
+  // "SC 417" is not SC 419, and "72T" is not "73T": codes match exactly.
+  if (_digit.hasMatch(target) || RegExp(r'^\d+$').hasMatch(word)) {
     return word == target ? 100 : null;
   }
   final longest = word.length > target.length ? word.length : target.length;

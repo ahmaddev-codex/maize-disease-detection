@@ -1,9 +1,8 @@
 """T53: one variety list, and honesty about what backs it.
 
-The thirteen names were hand-copied into `extractor.py` and `diseases.dart`,
-where they could drift apart silently, and no source was ever recorded for
-them. Neither the app nor the papers may call them registered varieties until
-that is checked.
+The names were once hand-copied into `extractor.py` and `diseases.dart`, where
+they could drift apart silently. Those marked verified are in NACGRAB's
+catalogue; neither the app nor the papers may call the rest registered.
 """
 import subprocess
 import sys
@@ -11,6 +10,7 @@ from pathlib import Path
 
 from src.common.varieties import (
     KNOWN_VARIETIES,
+    ORIGINAL_VARIETIES,
     load_variety_records,
     load_varieties,
     unverified_varieties,
@@ -20,7 +20,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_the_list_is_read_from_the_reference_file():
-    assert len(KNOWN_VARIETIES) == 13
+    assert len(KNOWN_VARIETIES) == len(set(KNOWN_VARIETIES)) == 233
+    assert "SAMMAZ 52" in KNOWN_VARIETIES
     assert KNOWN_VARIETIES[0] == "SAMMAZ 15"
     assert "EARLY THRIVING" in KNOWN_VARIETIES
     assert KNOWN_VARIETIES == load_varieties()
@@ -34,11 +35,24 @@ def test_every_row_records_whether_it_is_verified_and_against_what():
 
 
 def test_unverified_names_are_not_quietly_presented_as_verified():
-    # Everything is unverified today; the point is that the file says so
-    # rather than the code implying otherwise.
     unverified = unverified_varieties()
     assert set(unverified) <= set(KNOWN_VARIETIES)
-    assert unverified, "if this is empty, update the papers: the names are now citable"
+    assert "OBA SUPER 2" in unverified  # sold widely, but not in the catalogue by name
+    assert "SAMMAZ 15" not in unverified
+
+
+def test_the_fusion_encoder_keeps_the_original_thirteen():
+    from src.phase2_ocr.encoder import METADATA_DIM
+
+    assert ORIGINAL_VARIETIES[0] == "SAMMAZ 15" and ORIGINAL_VARIETIES[12] == "EARLY THRIVING"
+    assert METADATA_DIM == 17
+
+
+def test_every_variety_is_read_back_as_itself():
+    from src.phase2_ocr.extractor import _extract_variety
+
+    wrong = {v: _extract_variety(v) for v in KNOWN_VARIETIES if _extract_variety(v) != v}
+    assert not wrong
 
 
 def test_the_extractor_uses_the_shared_list():

@@ -74,10 +74,10 @@ A mobile application running a quantised EfficientNetB3 model fully on-device (n
 | FR-11 | The app SHALL extract crop variety from seed bag labels using ML Kit Text Recognition v2 | Must Have |
 | FR-12 | The app SHALL extract batch number from seed labels using regex pattern matching | Must Have |
 | FR-13 | The app SHALL extract planting date from seed labels and normalise it to ISO 8601 (YYYY-MM-DD) | Must Have |
-| FR-14 | The OCR system SHALL match extracted variety text against 13 known Nigerian varieties using fuzzy string matching with a minimum score of 60 | Must Have |
+| FR-14 | The OCR system SHALL match extracted variety text against the varieties in `data/reference/maize_varieties.csv` using fuzzy string matching with a minimum score of 60 per word; numbers and codes must match exactly | Must Have |
 | FR-15 | OCR-extracted metadata SHALL be associatable with a subsequent disease scan | Should Have |
 
-**Supported Nigerian varieties:** SAMMAZ 15, SAMMAZ 17, SAMMAZ 29, SAMMAZ 34, SAMMAZ 50, OBA SUPER 2, EVDT 99, POOL 16 DT, TZEE-W, ABA WHITE, ACROSS 97, SUWAN 1, EARLY THRIVING
+**Supported varieties:** 233 names: the 225 maize entries in NACGRAB's catalogue of released varieties (April 2026) and eight from the original project list that are not in it by name. The original 13 were SAMMAZ 15, SAMMAZ 17, SAMMAZ 29, SAMMAZ 34, SAMMAZ 50, OBA SUPER 2, EVDT 99, POOL 16 DT, TZEE-W, ABA WHITE, ACROSS 97, SUWAN 1, EARLY THRIVING
 
 ### 3.4 Scan History and Persistence
 
@@ -293,11 +293,11 @@ Output: [1, 4]  float32  (class probabilities)
 **Extracted Fields:**
 | Field | Method | Example |
 |---|---|---|
-| `crop_variety` | Fuzzy match against 13 known varieties | "SAMMAZ 15" |
+| `crop_variety` | Fuzzy match against the variety list | "SAMMAZ 15" |
 | `batch_number` | Regex (BN-YYYY-NNN / LOT # / BATCH NO:) | "BN-2024-001" |
 | `planting_date` | Multi-pattern regex + ISO normalisation | "2024-03-15" |
 
-**Feature Encoding:** 17-dimensional vector (`METADATA_DIM = NUM_VARIETIES + 4` in `src/phase2_ocr/encoder.py`): 13-d one-hot (variety, all zeros = unknown) + 1 (batch present) + 1 (batch year / 2030) + 2 (planting month sin/cos). There is no padding.
+**Feature Encoding:** 17-dimensional vector (`METADATA_DIM = NUM_VARIETIES + 4` in `src/phase2_ocr/encoder.py`): 13-d one-hot (the original 13 varieties, all zeros = any other) + 1 (batch present) + 1 (batch year / 2030) + 2 (planting month sin/cos). There is no padding.
 
 ### 6.3 Multimodal Fusion (Phase 3)
 

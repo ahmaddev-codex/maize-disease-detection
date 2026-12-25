@@ -4,7 +4,7 @@ Converts the structured dict returned by extractor.py into a fixed-length
 numpy vector that can be concatenated with CNN features in Phase 3.
 
 Vector layout (length = METADATA_DIM = NUM_VARIETIES + 4):
-  [0:NUM_VARIETIES]  crop_variety one-hot  (all zeros = unknown variety)
+  [0:NUM_VARIETIES]  crop_variety one-hot  (all zeros = not one of the original 13)
   [NUM_VARIETIES]    batch_number_present  (0 or 1)
   [NUM_VARIETIES+1]  batch_year_norm       (year / 2030, or 0.0 if absent)
   [NUM_VARIETIES+2]  planting_month_sin    (sin encoding of month, 0.0 if absent)
@@ -16,11 +16,11 @@ import math
 import numpy as np
 from typing import Optional
 
-from src.phase2_ocr.extractor import KNOWN_VARIETIES
+from src.common.varieties import ORIGINAL_VARIETIES
 
 # ── Constants ──────────────────────────────────────────────────────────────────
 
-NUM_VARIETIES = len(KNOWN_VARIETIES)
+NUM_VARIETIES = len(ORIGINAL_VARIETIES)
 METADATA_DIM  = NUM_VARIETIES + 4   # computed — no magic number
 
 
@@ -64,14 +64,14 @@ def encode(fields: dict) -> np.ndarray:
 # ── Helpers ────────────────────────────────────────────────────────────────────
 
 def _variety_index(variety) -> Optional[int]:
-    """Return index into KNOWN_VARIETIES, or None if unknown/absent/NaN."""
+    """Return index into ORIGINAL_VARIETIES, or None if unknown/absent/NaN."""
     if variety is None:
         return None
     try:
         # pandas may pass float NaN for empty CSV cells
         if not isinstance(variety, str):
             return None
-        return KNOWN_VARIETIES.index(variety.upper())
+        return ORIGINAL_VARIETIES.index(variety.upper())
     except ValueError:
         return None
 

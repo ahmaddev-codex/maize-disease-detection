@@ -30,7 +30,7 @@ from typing import Dict, List, Tuple
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from src.common.varieties import KNOWN_VARIETIES
+from src.common.varieties import ORIGINAL_VARIETIES
 
 # NASC tag colours by seed class. (Breeder seed tags are yellow; the three
 # below are the classes a farmer is most likely to be handed.)
@@ -82,7 +82,7 @@ def _lot(rng: random.Random) -> str:
 
 def make_record(rng: random.Random) -> Dict:
     """The ground truth for one tag."""
-    variety = rng.choice(KNOWN_VARIETIES)
+    variety = rng.choice(ORIGINAL_VARIETIES)
     seed_class = rng.choice(list(SEED_CLASSES))
     rendered_date, iso_date = _date(rng)
     lot = _lot(rng)

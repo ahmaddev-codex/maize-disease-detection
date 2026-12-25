@@ -81,7 +81,43 @@
   },
   {
    "text": "SAMMAZ 16",
+   "expected": "SAMMAZ 16"
+  },
+  {
+   "text": "SAMMAZ 99",
    "expected": null
+  },
+  {
+   "text": "HYBRID SEED\n0ba Super2\n21",
+   "expected": "OBA SUPER 2",
+   "why": "ML Kit's reading of a real Premier Seeds bag, which prints the number with no space."
+  },
+  {
+   "text": "SAMMA2 15",
+   "expected": "SAMMAZ 15",
+   "why": "A Z misread as 2 must not be split off as a number."
+  },
+  {
+   "text": "SAMMAZ99",
+   "expected": null
+  },
+  {
+   "text": "Certified Maize Seed\nSammaz.......52",
+   "expected": "SAMMAZ 52",
+   "why": "Leverage Seeds bags print dots between the name and the number."
+  },
+  {
+   "text": "DK 777 hybrid",
+   "expected": "DK777"
+  },
+  {
+   "text": "SC719",
+   "expected": "SC719"
+  },
+  {
+   "text": "SC 418",
+   "expected": null,
+   "why": "One digit away from SC 417 and SC419; a code must match exactly."
   },
   {
    "text": "Net weight 2kg, purity 99%",
