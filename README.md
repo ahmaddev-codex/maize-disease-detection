@@ -515,7 +515,7 @@ All inference runs on-device — no internet required for core features.
 | **AI Advice** | Advice card on Result | Built-in agronomic rules, or a Groq advisory when a key and a connection are present — the card names which |
 | **OCR** | "Scan Seed Label" on Home | Extracts crop variety, batch number, planting date from seed bag |
 | **Map** | My field, Map | OpenStreetMap with GPS-tagged disease pins |
-| **Dashboard** | Stats tab | Farm health score, 7-day bar chart, disease breakdown |
+| **Analytics** | Analytics tab | Last 4 weeks: sick leaves, leaves checked each week, what was found |
 | **History** | History tab | All scans with filter chips, long-press to add notes or delete |
 | **Settings** | Settings tab | Theme, Groq and YarnGPT keys, language, experimental crop-to-box toggle, purge local data |
 

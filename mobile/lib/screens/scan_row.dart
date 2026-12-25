@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../design_system/field_ui.dart';
 import '../models/scan_record.dart';
 import '../navigation/open_scan.dart';
@@ -87,6 +88,41 @@ class ScanRow extends ConsumerWidget {
               ),
             ),
             SolarIcon('alt-arrow-right-linear', size: 20, color: c.text),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Shown in place of an empty list, with the way to fill it.
+class NoChecks extends StatelessWidget {
+  const NoChecks({super.key, required this.title, required this.body});
+  final String title, body;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = UiColors.of(context);
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            const Sticker('leaf-healthy', height: 130),
+            const SizedBox(height: 16),
+            Text(title, style: UiText.title.copyWith(color: c.text)),
+            const SizedBox(height: 4),
+            Text(
+              body,
+              textAlign: TextAlign.center,
+              style: UiText.body.copyWith(color: c.textSecondary),
+            ),
+            const SizedBox(height: 24),
+            PillButton(
+              label: 'Take photo',
+              icon: 'camera-bold',
+              onPressed: () => context.push('/camera'),
+            ),
           ],
         ),
       ),

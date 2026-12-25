@@ -10,7 +10,7 @@ void main() {
         if (f.path.endsWith('.dart'))
           for (final m in RegExp(r"'([a-z0-9-]+-(?:linear|bold))'").allMatches(f.readAsStringSync()))
             m[1]!,
-      for (final tab in ['home-2', 'leaf', 'settings']) ...[
+      for (final tab in ['home-2', 'leaf', 'chart-square', 'settings']) ...[
         '$tab-linear',
         '$tab-bold',
       ],

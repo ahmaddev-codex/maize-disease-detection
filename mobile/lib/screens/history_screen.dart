@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../design_system/field_ui.dart';
 import '../models/scan_record.dart';
@@ -41,7 +40,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               child: Text('My field', style: UiText.display.copyWith(color: c.text)),
             ),
             if (scans.isEmpty)
-              const Expanded(child: _Empty())
+              const Expanded(
+                  child:
+                      NoChecks(title: 'No checks yet', body: 'Every leaf you check is kept here.'))
             else ...[
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -251,39 +252,6 @@ class _ListOrMap extends StatelessWidget {
               ),
             ),
         ],
-      ),
-    );
-  }
-}
-
-class _Empty extends StatelessWidget {
-  const _Empty();
-
-  @override
-  Widget build(BuildContext context) {
-    final c = UiColors.of(context);
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            const Sticker('leaf-healthy', height: 130),
-            const SizedBox(height: 16),
-            Text('No checks yet', style: UiText.title.copyWith(color: c.text)),
-            const SizedBox(height: 4),
-            Text(
-              'Every leaf you check is kept here.',
-              textAlign: TextAlign.center,
-              style: UiText.body.copyWith(color: c.textSecondary),
-            ),
-            const SizedBox(height: 24),
-            PillButton(
-              label: 'Take photo',
-              icon: 'camera-bold',
-              onPressed: () => context.push('/camera'),
-            ),
-          ],
-        ),
       ),
     );
   }

@@ -6,6 +6,7 @@ import 'design_system/design_system.dart';
 import 'providers/app_provider.dart';
 import 'navigation/open_scan.dart';
 import 'screens/home_screen.dart';
+import 'screens/analytics_screen.dart';
 import 'screens/camera_screen.dart';
 import 'screens/compare_screen.dart';
 import 'screens/result_screen.dart';
@@ -15,7 +16,7 @@ import 'screens/language_sheet.dart';
 import 'screens/settings_screen.dart';
 import 'screens/splash_screen.dart';
 
-const _tabRoutes = ['/', '/history', '/settings'];
+const _tabRoutes = ['/', '/history', '/analytics', '/settings'];
 
 final _router = GoRouter(
   initialLocation: '/splash',
@@ -30,6 +31,7 @@ final _router = GoRouter(
       routes: [
         GoRoute(path: '/', builder: (_, __) => const HomeScreen()),
         GoRoute(path: '/history', builder: (_, __) => const HistoryScreen()),
+        GoRoute(path: '/analytics', builder: (_, __) => const AnalyticsScreen()),
         GoRoute(path: '/settings', builder: (_, __) => const SettingsScreen()),
       ],
     ),
@@ -88,6 +90,7 @@ class _NavPill extends StatelessWidget {
   static const _tabs = [
     ('home-2', 'Home'),
     ('leaf', 'My field'),
+    ('chart-square', 'Analytics'),
     ('settings', 'Settings'),
   ];
 
