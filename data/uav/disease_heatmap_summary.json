@@ -1,8 +1,8 @@
 {
   "total_patches": 45,
-  "disease_patches": 24,
-  "healthy_patches": 21,
-  "disease_rate_pct": 53.3,
+  "disease_patches": 43,
+  "healthy_patches": 2,
+  "disease_rate_pct": 95.6,
   "classes": {
     "NCLB": {
       "count": 0,
@@ -11,9 +11,9 @@
       "severity": "high"
     },
     "Rust": {
-      "count": 24,
-      "pct": 53.3,
-      "mean_confidence": 0.878,
+      "count": 43,
+      "pct": 95.6,
+      "mean_confidence": 0.552,
       "severity": "medium"
     },
     "GLS": {
@@ -23,12 +23,12 @@
       "severity": "medium"
     },
     "Healthy": {
-      "count": 21,
-      "pct": 46.7,
-      "mean_confidence": 0.806,
+      "count": 2,
+      "pct": 4.4,
+      "mean_confidence": 0.392,
       "severity": "low"
     }
   },
-  "avg_latency_ms": 277.9,
-  "recommendation": "53% of field affected. Dominant: Rust. Apply triazole fungicide (propiconazole) early. Rust spreads rapidly in cool humid conditions."
+  "avg_latency_ms": 202.0,
+  "recommendation": "96% of field affected. Dominant: Rust. Apply triazole fungicide (propiconazole) early. Rust spreads rapidly in cool humid conditions."
 }

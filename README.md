@@ -207,10 +207,6 @@ cp mobile/.env.json.example mobile/.env.json
 # Edit .env.json:
 # GROQ_API_KEY     → optional, for generated agronomic advice (development builds)
 # YARNGPT_API_KEY  → optional, for Yoruba/Igbo/Hausa speech
-#
-# Release builds ship with no keys: the farmer enters their own in Settings,
-# where they are stored in the platform keystore (ADR-003). A key removed
-# there stays removed.
 ```
 
 **3. Run:**
