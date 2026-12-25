@@ -38,20 +38,4 @@ void main() {
       });
     }
   });
-
-  group('isValidPlantingDate (OCR review form)', () {
-    test('accepts a real ISO calendar date', () {
-      expect(isValidPlantingDate('2024-03-15'), isTrue);
-    });
-
-    test('rejects impossible dates and free text', () {
-      expect(isValidPlantingDate('2024-02-30'), isFalse);
-      expect(isValidPlantingDate('15/03/2024'), isFalse);
-      expect(isValidPlantingDate('last week'), isFalse);
-    });
-
-    test('treats an empty field as valid (the date is optional)', () {
-      expect(isValidPlantingDate(''), isTrue);
-    });
-  });
 }

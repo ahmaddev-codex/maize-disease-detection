@@ -89,7 +89,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 20));
     }
 
-    final question = find.textContaining('Was this diagnosis right?');
+    final question = find.textContaining('Did we get it right?');
     await tester.scrollUntilVisible(question, 400,
         scrollable: find.byType(Scrollable).first, maxScrolls: 40);
     await tester.pump(const Duration(milliseconds: 20));

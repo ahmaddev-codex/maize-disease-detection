@@ -32,6 +32,7 @@ class Recommendation {
     required this.season,
     required this.sections,
     this.needsRetake = false,
+    this.actToday = false,
   });
   final String urgencyLabel;
   final String season;
@@ -40,6 +41,9 @@ class Recommendation {
   /// True when confidence is too low to act on: the UI shows retake guidance
   /// and the spoken summary asks for a better photo instead of urging treatment.
   final bool needsRetake;
+
+  /// True for high and critical urgency.
+  final bool actToday;
 
   List<String> get immediateActions => sections.isNotEmpty ? sections.first.items : const [];
   List<String> get immediateAction => immediateActions;
@@ -97,6 +101,7 @@ class RecommendationEngine {
       season: engine._seasonName(season),
       sections: sections,
       needsRetake: urgency == 'verify',
+      actToday: urgency == 'high' || urgency == 'critical',
     );
   }
 
@@ -111,9 +116,9 @@ class RecommendationEngine {
   }
 
   String _urgency(int classId, double confidence, TrendType trend) {
-    if (classId == kHealthyClassId) return 'none';
-    // Too unsure to act on: ask for a better photo first.
+    // Too unsure to act on, or to call healthy: ask for a better photo first.
     if (ConfidenceThresholds.isLow(confidence)) return 'verify';
+    if (classId == kHealthyClassId) return 'none';
     if (ConfidenceThresholds.isHigh(confidence) && trend == TrendType.worsening) return 'critical';
     if (ConfidenceThresholds.isHigh(confidence) || trend == TrendType.worsening) return 'high';
     return 'medium';

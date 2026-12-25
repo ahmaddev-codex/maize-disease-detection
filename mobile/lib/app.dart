@@ -1,20 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'design_system/design_system.dart';
 import 'providers/app_provider.dart';
-import 'providers/classifier_state.dart';
+import 'navigation/open_scan.dart';
 import 'screens/home_screen.dart';
 import 'screens/camera_screen.dart';
+import 'screens/compare_screen.dart';
 import 'screens/result_screen.dart';
 import 'screens/ocr_screen.dart';
-import 'screens/dashboard_screen.dart';
 import 'screens/history_screen.dart';
-import 'screens/map_screen.dart';
+import 'screens/language_sheet.dart';
 import 'screens/settings_screen.dart';
 import 'screens/splash_screen.dart';
 
-const _tabRoutes = ['/', '/history', '/dashboard', '/settings'];
+const _tabRoutes = ['/', '/history', '/settings'];
 
 final _router = GoRouter(
   initialLocation: '/splash',
@@ -23,19 +24,21 @@ final _router = GoRouter(
       path: '/splash',
       builder: (_, __) => const SplashScreen(),
     ),
+    GoRoute(path: '/language', builder: (_, __) => const LanguageScreen()),
     ShellRoute(
       builder: (context, state, child) => _MainShell(child: child),
       routes: [
         GoRoute(path: '/', builder: (_, __) => const HomeScreen()),
         GoRoute(path: '/history', builder: (_, __) => const HistoryScreen()),
-        GoRoute(path: '/dashboard', builder: (_, __) => const DashboardScreen()),
         GoRoute(path: '/settings', builder: (_, __) => const SettingsScreen()),
       ],
     ),
-    GoRoute(path: '/camera', builder: (_, __) => const CameraScreen()),
+    GoRoute(
+        path: '/camera',
+        builder: (_, state) => CameraScreen(openGallery: state.extra == kOpenGallery)),
     GoRoute(path: '/result', builder: (_, __) => const ResultScreen()),
+    GoRoute(path: '/compare', builder: (_, __) => const CompareScreen()),
     GoRoute(path: '/ocr', builder: (_, __) => const OcrScreen()),
-    GoRoute(path: '/map', builder: (_, __) => const MapScreen()),
   ],
 );
 
@@ -47,196 +50,99 @@ class MaizeGuardApp extends ConsumerWidget {
     final isDark = ref.watch(isDarkModeProvider);
     return MaterialApp.router(
       title: 'MaizeGuard',
-      theme: AgTechTheme.lightTheme,
-      darkTheme: AgTechTheme.darkTheme,
+      theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
       themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
       routerConfig: _router,
       debugShowCheckedModeBanner: false,
+      // Dark status-bar icons on light screens; a screen can still set its own.
+      builder: (_, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        child: child!,
+      ),
     );
   }
 }
 
-class _MainShell extends ConsumerWidget {
+class _MainShell extends StatelessWidget {
   const _MainShell({required this.child});
   final Widget child;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final location = GoRouterState.of(context).uri.path;
     final tabIndex = _tabRoutes.indexOf(location).clamp(0, _tabRoutes.length - 1);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.canvasDark : AppColors.canvas,
+      backgroundColor: UiColors.of(context).canvas,
       body: child,
-      bottomNavigationBar: _TactileFloatingNav(tabIndex: tabIndex, isDark: isDark),
+      bottomNavigationBar: _NavPill(tabIndex: tabIndex),
     );
   }
 }
 
-class _TactileFloatingNav extends StatelessWidget {
+class _NavPill extends StatelessWidget {
+  const _NavPill({required this.tabIndex});
   final int tabIndex;
-  final bool isDark;
 
-  const _TactileFloatingNav({required this.tabIndex, required this.isDark});
+  static const _tabs = [
+    ('home-2', 'Home'),
+    ('leaf', 'My field'),
+    ('settings', 'Settings'),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: Colors.transparent,
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      child: SafeArea(
-        top: false,
-        child: Container(
-          height: 64,
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          decoration: BoxDecoration(
-            color: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
-            borderRadius: BorderRadius.circular(32),
-            border: Border.all(
-              color: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
-              width: 1.0,
-            ),
-            boxShadow: AppColors.dockShadow,
-          ),
-          child: Row(
-            children: [
-              _NavItem(
-                icon: Icons.grass_outlined,
-                activeIcon: Icons.grass_rounded,
-                label: 'Field',
-                route: '/',
-                isSelected: tabIndex == 0,
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        child: Material(
+          color: UiColors.of(context).nav,
+          shape: const StadiumBorder(),
+          child: SizedBox(
+            height: 74,
+            child: Padding(
+              padding: const EdgeInsets.all(7),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, tab) in _tabs.indexed)
+                    Expanded(child: _tab(context, i, tab.$1, tab.$2)),
+                ],
               ),
-              _NavItem(
-                icon: Icons.history_rounded,
-                activeIcon: Icons.manage_history_rounded,
-                label: 'Records',
-                route: '/history',
-                isSelected: tabIndex == 1,
-              ),
-              // Prominent Tactile Scan Trigger
-              const _CenterScanTrigger(),
-              _NavItem(
-                icon: Icons.analytics_outlined,
-                activeIcon: Icons.analytics_rounded,
-                label: 'Analytics',
-                route: '/dashboard',
-                isSelected: tabIndex == 2,
-              ),
-              _NavItem(
-                icon: Icons.tune_outlined,
-                activeIcon: Icons.tune_rounded,
-                label: 'Settings',
-                route: '/settings',
-                isSelected: tabIndex == 3,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CenterScanTrigger extends ConsumerWidget {
-  const _CenterScanTrigger();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final modelFailed = ref.watch(classifierStateProvider).isFailed;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: GestureDetector(
-        onTap: modelFailed
-            ? () => ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Disease model failed to load. Tap Retry on the Field tab.'),
-                  ),
-                )
-            : () => context.push('/camera'),
-        child: Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: AppColors.folderGreen,
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.folderGreen.withValues(alpha: 0.35),
-                blurRadius: 8,
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
-          child: const Center(
-            child: MaizeGuardLogo(
-              size: 24,
-              isDark: true,
             ),
           ),
         ),
       ),
     );
   }
-}
 
-class _NavItem extends StatelessWidget {
-  final IconData icon;
-  final IconData activeIcon;
-  final String label;
-  final String route;
-  final bool isSelected;
-
-  const _NavItem({
-    required this.icon,
-    required this.activeIcon,
-    required this.label,
-    required this.route,
-    required this.isSelected,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final activeBg = isDark ? AppColors.obsidianSurfaceMuted : AppColors.folderGreenLight;
-    final activeFg = isDark ? Colors.white : const Color(0xFF065F46);
-    final inactiveFg = isDark ? AppColors.inkMutedDark : AppColors.inkMuted;
-
-    return Expanded(
-      child: InkWell(
-        onTap: () => context.go(route),
-        borderRadius: BorderRadius.circular(20),
-        child: Center(
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            padding: EdgeInsets.symmetric(
-              horizontal: isSelected ? 8 : 4,
-              vertical: 4,
-            ),
-            decoration: BoxDecoration(
-              color: isSelected ? activeBg : Colors.transparent,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  isSelected ? activeIcon : icon,
-                  color: isSelected ? activeFg : inactiveFg,
-                  size: 20,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  label,
-                  style: AppTypography.caption.copyWith(
-                    fontSize: 9.5,
-                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                    color: isSelected ? activeFg : inactiveFg,
-                  ),
-                ),
-              ],
+  Widget _tab(BuildContext context, int i, String icon, String label) {
+    final selected = i == tabIndex;
+    final fg = selected ? UiColors.ink : Colors.white;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? UiColors.brand : Colors.transparent,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => context.go(_tabRoutes[i]),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            // Shrinks rather than overflowing when the phone's text is large.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SolarIcon('$icon-${selected ? 'bold' : 'linear'}', color: fg),
+                  const SizedBox(height: 3),
+                  Text(label, style: UiText.tab.copyWith(color: fg)),
+                ],
+              ),
             ),
           ),
         ),

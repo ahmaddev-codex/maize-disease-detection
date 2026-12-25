@@ -73,7 +73,7 @@ FrameLighting lightingFrom(double luma) {
 
 /// What to tell the farmer, or null when the frame is fine as it is.
 String? lightingHint(FrameLighting lighting) => switch (lighting) {
-      FrameLighting.dark => 'Low light: move closer to daylight',
-      FrameLighting.bright => 'Direct glare: shade leaf for accurate diagnosis',
+      FrameLighting.dark => 'Too dark. Find more light',
+      FrameLighting.bright => 'Too bright. Shade the leaf',
       FrameLighting.ok => null,
     };

@@ -1,82 +1,73 @@
 import 'dart:io';
 
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:maizeguard/config/app_env.dart';
 import 'package:maizeguard/providers/app_provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:maizeguard/screens/settings_screen.dart';
 
-/// T28: keys belong to the farmer. Removing one had to stick, and nothing in a
-/// shipped app may read a developer's machine for credentials.
+/// Keys are configured exclusively via the environment (.env.json / --dart-define).
+/// The client UI does not accept, store, or manage farmer/developer secrets.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  Future<void> drain() => Future<void>.delayed(Duration.zero);
+  test('groqKeyProvider defaults to AppEnv.groqApiKey or null', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
 
-  setUp(() {
-    SharedPreferences.setMockInitialValues({});
-    FlutterSecureStorage.setMockInitialValues({});
+    final expected = AppEnv.groqApiKey.trim().isNotEmpty
+        ? AppEnv.groqApiKey.trim()
+        : null;
+    expect(container.read(groqKeyProvider), expected);
   });
 
-  test('a saved key is loaded on the next launch', () async {
-    final first = GroqKeyNotifier();
-    await first.save('gsk_farmer_key');
-    await drain();
+  test('yarnGptKeyProvider defaults to AppEnv.yarnGptApiKey or null', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
 
-    final relaunched = GroqKeyNotifier();
-    await drain();
-    expect(relaunched.state, 'gsk_farmer_key');
+    final expected = AppEnv.yarnGptApiKey.trim().isNotEmpty
+        ? AppEnv.yarnGptApiKey.trim()
+        : null;
+    expect(container.read(yarnGptKeyProvider), expected);
   });
 
-  test('a removed key stays removed after a relaunch', () async {
-    final notifier = GroqKeyNotifier();
-    await notifier.save('gsk_farmer_key');
-    await drain();
-    await notifier.clear();
-    await drain();
-    expect(notifier.state, isNull);
+  test('groq and yarn providers can be cleanly overridden in test scopes', () {
+    final container = ProviderContainer(
+      overrides: [
+        groqKeyProvider.overrideWithValue('gsk_test_override'),
+        yarnGptKeyProvider.overrideWithValue('yarn_test_override'),
+      ],
+    );
+    addTearDown(container.dispose);
 
-    final relaunched = GroqKeyNotifier();
-    await drain();
-    expect(relaunched.state, isNull,
-        reason: 'the removed key came back from the build-time environment');
+    expect(container.read(groqKeyProvider), 'gsk_test_override');
+    expect(container.read(yarnGptKeyProvider), 'yarn_test_override');
   });
 
-  test('a key removed by the farmer is not re-seeded from the build', () async {
-    // A build with --dart-define GROQ_API_KEY seeds the key once.
-    final first = GroqKeyNotifier(envKey: 'gsk_from_build');
-    await drain();
-    expect(first.state, 'gsk_from_build');
+  testWidgets('SettingsScreen contains no input textfields for API keys', (tester) async {
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(
+          home: SettingsScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
 
-    await first.clear();
-    await drain();
+    // Verify no text input fields exist in Settings
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('Save Groq Key'), findsNothing);
+    expect(find.text('Save YarnGPT Key'), findsNothing);
 
-    final relaunched = GroqKeyNotifier(envKey: 'gsk_from_build');
-    await drain();
-    expect(relaunched.state, isNull,
-        reason: 'the build-time key was seeded again after the farmer removed it');
-  });
-
-  test('a farmer key is never overwritten by the build-time one', () async {
-    final notifier = GroqKeyNotifier(envKey: 'gsk_from_build');
-    await drain();
-    await notifier.save('gsk_farmer_key');
-    await drain();
-
-    final relaunched = GroqKeyNotifier(envKey: 'gsk_from_build');
-    await drain();
-    expect(relaunched.state, 'gsk_farmer_key');
-  });
-
-  test('the same holds for the voice key', () async {
-    final notifier = YarnGptKeyNotifier();
-    await notifier.save('yarn_key');
-    await drain();
-    await notifier.clear();
-    await drain();
-
-    final relaunched = YarnGptKeyNotifier();
-    await drain();
-    expect(relaunched.state, isNull);
+    // About says whether the online services are set up.
+    await tester.scrollUntilVisible(find.text('About MaizeGuard'), 200);
+    await tester.ensureVisible(find.text('About MaizeGuard'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('About MaizeGuard'));
+    await tester.pumpAndSettle();
+    expect(find.text('More advice'), findsOneWidget);
+    expect(find.text('Voice in your language'), findsOneWidget);
   });
 
   test('no shipped code reads a path on a developer machine', () {
@@ -97,3 +88,4 @@ void main() {
     expect(main.contains('yarnGptApiKey.length'), isFalse);
   });
 }
+

@@ -1,12 +1,13 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import '../config/app_env.dart';
 import '../constants/diseases.dart';
-import '../constants/thresholds.dart';
+import '../constants/farmer_copy.dart';
 import '../design_system/design_system.dart';
 import '../l10n/offline_advice.dart';
 import '../l10n/voice_scripts.dart';
@@ -18,6 +19,7 @@ import '../services/path_resolver.dart';
 import '../services/yarn_tts_service.dart';
 import '../services/recommendation_engine.dart';
 import '../services/voice_fallback.dart';
+import 'language_sheet.dart';
 
 class ResultScreen extends ConsumerStatefulWidget {
   const ResultScreen({super.key});
@@ -25,11 +27,7 @@ class ResultScreen extends ConsumerStatefulWidget {
   ConsumerState<ResultScreen> createState() => _ResultScreenState();
 }
 
-enum AudioSection {
-  result,
-  treatment,
-  aiAdvisor,
-}
+enum AudioSection { steps, advice }
 
 class _ResultScreenState extends ConsumerState<ResultScreen> {
   // Scan whose advice and audio state this screen currently holds
@@ -54,8 +52,11 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
   bool _ttsAvailable = true;
   Object? _lastVoiceError;
 
-  // Active Treatment Tab: 0 = Immediate, 1 = Cultural, 2 = Chemical, 3 = Prevention
-  int _activeTreatmentTab = 0;
+  /// Why nothing was read aloud, shown on the page until the next attempt.
+  String? _voiceProblem;
+
+  bool _adviceExpanded = false;
+  final _stepsKey = GlobalKey();
 
   @override
   void initState() {
@@ -111,7 +112,19 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
 
   void _retake() {
     unawaited(_stopAudio());
-    context.pushReplacement('/camera');
+    // Go back to the camera this check came from: a second one on top would
+    // fight it for the lens.
+    final pages = GoRouter.of(context).routerDelegate.currentConfiguration.matches;
+    if (pages.length > 1 && pages[pages.length - 2].matchedLocation == '/camera') {
+      Navigator.of(context).pop();
+    } else {
+      context.pushReplacement('/camera');
+    }
+  }
+
+  Future<void> _compare() async {
+    final retake = await context.push<bool>('/compare');
+    if (retake == true && mounted) _retake();
   }
 
   Future<void> _stopAudio() async {
@@ -143,11 +156,15 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
     if (cleanText.trim().isEmpty) return;
 
     if (mounted) {
-      setState(() => _activeLoadingSection = section);
+      setState(() {
+        _activeLoadingSection = section;
+        _voiceProblem = null;
+      });
     }
 
     final key = ref.read(yarnGptKeyProvider) ?? AppEnv.yarnGptApiKey;
 
+    _lastVoiceError = null;
     // 1. Prioritize YarnGPT high-fidelity voice when API key is available
     if (key.isNotEmpty) {
       try {
@@ -177,7 +194,7 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
     // 2. The device's own voice, in the closest locale it has installed (T27).
     if (!_ttsAvailable) {
       if (mounted) setState(() => _activeLoadingSection = null);
-      _showSnack('This phone has no voice installed, so nothing can be read aloud.');
+      _showVoiceProblem('This phone has no voice installed. The steps are all written here.');
       return;
     }
 
@@ -186,10 +203,10 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
       final locale = pickTtsLocale(lang, installed);
       if (locale == null) {
         if (mounted) setState(() => _activeLoadingSection = null);
-        _showSnack(
-          key.isEmpty
-              ? 'Add a YarnGPT key in Settings to hear this in ${lang.label}, or switch to English.'
-              : 'This phone has no ${lang.label} voice installed. The written advice above is complete.',
+        _showVoiceProblem(
+          _lastVoiceError != null
+              ? friendlyVoiceError(_lastVoiceError!)
+              : 'This phone has no ${lang.label} voice. Change the language to English to listen.',
         );
         return;
       }
@@ -211,7 +228,7 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
           _ttsAvailable = false;
         });
       }
-      _showSnack(friendlyVoiceError(_lastVoiceError ?? e));
+      _showVoiceProblem(friendlyVoiceError(_lastVoiceError ?? e));
     }
   }
 
@@ -240,9 +257,12 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
     // TODO(T27): have these three translations reviewed by native speakers.
     if (recs.needsRetake) {
       return switch (lang) {
-        DisplayLanguage.yoruba => 'Aworan naa ko ye wa daradara. E tun ya aworan ewe naa ninu imole to peye ki a to pinnu arun ti o ni.',
-        DisplayLanguage.hausa  => 'Hoton bai fito sosai ba. A sake daukar hoton ganyen cikin haske mai kyau kafin a tabbatar da cutar.',
-        DisplayLanguage.igbo   => "Foto a edoghi anya nke oma. Biko sere foto akwukwo ahu ozo n'ihe nchacha tupu anyi ekwuo oria ya.",
+        DisplayLanguage.yoruba =>
+          'Aworan naa ko ye wa daradara. E tun ya aworan ewe naa ninu imole to peye ki a to pinnu arun ti o ni.',
+        DisplayLanguage.hausa =>
+          'Hoton bai fito sosai ba. A sake daukar hoton ganyen cikin haske mai kyau kafin a tabbatar da cutar.',
+        DisplayLanguage.igbo =>
+          "Foto a edoghi anya nke oma. Biko sere foto akwukwo ahu ozo n'ihe nchacha tupu anyi ekwuo oria ya.",
         DisplayLanguage.english =>
           'This scan is not clear enough to be certain. Please retake the photo in good daylight, with the leaf flat inside the frame, before treating.',
       };
@@ -275,16 +295,6 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
     }
   }
 
-  String _getTreatmentSpokenSummary(
-    DiseaseInfo disease,
-    ClassificationResult result,
-    Recommendation recs,
-    DisplayLanguage lang,
-  ) =>
-      // One actives table drives every language, so Rust names a triazole in
-      // Hausa exactly as it does in English (T25).
-      treatmentScript(lang, disease, isLowConfidence: recs.needsRetake);
-
   String _cleanMarkdownForSpeech(String markdown) {
     var text = markdown;
     // Strip markdown hashtags
@@ -309,28 +319,14 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
     return text.trim();
   }
 
-  String _getAiAdvisorSpokenSummary(
-    String advice,
-    DiseaseInfo disease,
-    ClassificationResult result,
-    DisplayLanguage lang,
-  ) {
-    // Deliver the exact clinical response produced by the assistant
-    final cleaned = _cleanMarkdownForSpeech(advice);
-    if (cleaned.isNotEmpty) {
-      return cleaned;
-    }
-    return 'Agronomic advisory for ${disease.name}. Follow immediate fungicide and prevention practices.';
+  void _showVoiceProblem(String message) {
+    if (mounted) setState(() => _voiceProblem = message);
   }
 
   void _showSnack(String msg) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(msg, style: AppTypography.bodySmall.copyWith(color: Colors.white)),
-        backgroundColor: AppColors.charcoal900,
-        behavior: SnackBarBehavior.floating,
-      ),
+      SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
     );
   }
 
@@ -348,12 +344,12 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
 
     try {
       final advice = await ref.read(aiAdvisorProvider).getAdvice(
-        classId: result.classId,
-        confidence: result.confidence,
-        cropVariety: variety,
-        apiKey: groqKey,
-        language: language,
-      );
+            classId: result.classId,
+            confidence: result.confidence,
+            cropVariety: variety,
+            apiKey: groqKey,
+            language: language,
+          );
       final text = AiAdvisor.sanitizeAiText(advice.text);
       // Kept with the scan: reopening it should cost neither a request nor a
       // fresh speech file (T24).
@@ -383,9 +379,10 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
         });
       }
     } catch (e) {
+      debugPrint('[Result] advice failed: $e');
       if (mounted) {
         setState(() {
-          _aiError = 'Advice retrieval failed: $e';
+          _aiError = 'Could not get more advice. Try again.';
           _loadingAi = false;
         });
       }
@@ -396,13 +393,47 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
     await ref.read(scanListProvider.notifier).setFeedback(scanId, value);
     // Re-read the record so the selected option reflects what was saved.
     ref.invalidate(activeScanRecordProvider);
-    if (mounted) {
-      _showSnack('Clinical feedback recorded for model calibration');
+    _showSnack('Thank you. Your answer is saved.');
+  }
+
+  Future<void> _editNote(ScanRecord record) async {
+    final note = await editText(
+      context,
+      title: 'Your note',
+      initial: record.notes ?? '',
+      maxLines: 4,
+    );
+    if (note == null || !mounted) return;
+    await ref.read(databaseServiceProvider).updateNotes(record.id!, note);
+    ref.invalidate(activeScanRecordProvider);
+  }
+
+  Future<void> _delete(int scanId) async {
+    final ok = await confirmDelete(
+      context,
+      title: 'Delete this check?',
+      body: 'The photo and the steps go too. You cannot get them back.',
+      keep: 'Keep it',
+      delete: 'Delete',
+    );
+    if (!ok || !mounted) return;
+    // Leave first: this page has nothing to show once the check is gone.
+    final scans = ref.read(scanListProvider.notifier);
+    final messenger = ScaffoldMessenger.of(context);
+    _goBack();
+    try {
+      await scans.delete(scanId);
+    } catch (e) {
+      debugPrint('[Result] delete failed: $e');
+      messenger.showSnackBar(
+          const SnackBar(content: Text('This check could not be deleted. Try again.')));
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    // Speech in the old language must not run on under the new one.
+    ref.listen(displayLanguageProvider, (_, __) => _stopAudio());
     final lang = ref.watch(displayLanguageProvider);
     final groqKey = ref.watch(groqKeyProvider);
     final activeScanAsync = ref.watch(activeScanRecordProvider);
@@ -414,7 +445,7 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
         body: Center(
           child: CircularProgressIndicator(
             key: Key('result-loading'),
-            color: AppColors.emeraldBase,
+            color: UiColors.brand,
           ),
         ),
       );
@@ -424,13 +455,24 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
 
     if (record == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Diagnosis')),
-        body: EmptyStateView(
-          illustration: const MaizeGuardLogo(size: 60),
-          title: 'No Active Scan',
-          message: 'Point your camera at a maize leaf or select an image from your library to diagnose.',
-          actionLabel: 'Back to Field',
-          onAction: () => context.go('/'),
+        backgroundColor: UiColors.of(context).canvas,
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Sticker('cob', height: 140),
+                const SizedBox(height: 16),
+                Text('No check is open',
+                    textAlign: TextAlign.center,
+                    style: UiText.title.copyWith(color: UiColors.of(context).text)),
+                const SizedBox(height: 24),
+                PillButton(label: 'Go home', onPressed: () => context.go('/')),
+              ],
+            ),
+          ),
         ),
       );
     }
@@ -454,50 +496,63 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
             );
       _aiError = null;
       _loadingAi = false;
+      _adviceExpanded = false;
+      _voiceProblem = null;
       if (scanChanged) _hasAutoPlayed = false;
     }
 
     final ClassificationResult result = record.toResult();
     final String? cropVariety = record.cropVariety;
-    final String resolvedImagePath = PathResolver.resolve(record.imagePath);
-    final bool hasImage = record.imagePath.isNotEmpty && File(resolvedImagePath).existsSync();
-    final int? currentScanId = record.id;
-    final int? existingFeedback = record.feedback;
-
+    final int scanId = record.id!;
     final disease = diseaseForClass(result.classId);
+    final copy = kFarmerCopy[disease.classId];
     // Urgency now reflects the real farm trend, so 'critical' is reachable (T15).
     final trendDelta = ref.watch(healthTrendProvider).valueOrNull ?? 0.0;
     final recs = RecommendationEngine.generate(result, trend: trendFromDelta(trendDelta));
-    final isLowConf = recs.needsRetake;
+    final status = LeafStatus.of(classId: result.classId, confidence: result.confidence);
 
-    // Distinct audio texts for Result, Treatment Plan, and AI Advisor
-    final String resultAudioText = _getResultSpokenSummary(disease, result, recs, lang);
-    final String treatmentAudioText = _getTreatmentSpokenSummary(disease, result, recs, lang);
-    final String? aiAudioText = _aiAdvice != null
-        ? _getAiAdvisorSpokenSummary(_aiAdvice!, disease, result, lang)
-        : null;
+    final String summaryAudio = _getResultSpokenSummary(disease, result, recs, lang);
+    // One actives table drives every language, so Rust names a triazole in
+    // Hausa exactly as it does in English (T25).
+    final String stepsAudio =
+        '$summaryAudio ${treatmentScript(lang, disease, isLowConfidence: recs.needsRetake)}';
 
-    // Immediate response on voice is auto-loaded as the result comes on
+    // The result is read aloud on arrival; Listen adds the steps.
     if (!_hasAutoPlayed) {
       _hasAutoPlayed = true;
+      final readAloud = ref.read(readAloudProvider);
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _activePlayingSection == null && _activeLoadingSection == null) {
-          _playSectionAudio(AudioSection.result, resultAudioText, lang);
+        if (mounted &&
+            readAloud &&
+            _activePlayingSection == null &&
+            _activeLoadingSection == null) {
+          _playSectionAudio(AudioSection.steps, summaryAudio, lang);
         }
       });
     }
 
-    // Auto-fetch Groq agronomic advice so it is loaded and ready with zero farmer friction
-    if (_aiAdvice == null && !_loadingAi && _aiError == null) {
+    // Fetched without asking, but never for a photo too unclear to act on.
+    final wantsAdvice = status != LeafStatus.unsure;
+    void fetchAdvice() =>
+        _fetchGroqAdvice(result, cropVariety, groqKey, lang.label, scanId: scanId);
+    if (wantsAdvice && _aiAdvice == null && !_loadingAi && _aiError == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _aiAdvice == null && !_loadingAi && _aiError == null) {
-          _fetchGroqAdvice(result, cropVariety, groqKey, lang.label,
-              scanId: currentScanId);
-        }
+        if (mounted && _aiAdvice == null && !_loadingAi && _aiError == null) fetchAdvice();
       });
     }
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final c = UiColors.of(context);
+    final heading = UiText.heading.copyWith(color: c.text);
+    final listen = PillButton(
+      label: _activePlayingSection == AudioSection.steps ? 'Stop' : 'Listen',
+      icon: _activePlayingSection == AudioSection.steps ? 'stop-bold' : 'volume-loud-bold',
+      loading: _activeLoadingSection == AudioSection.steps,
+      kind: status == LeafStatus.sick ? PillKind.primary : PillKind.soft,
+      onPressed: () => _playSectionAudio(AudioSection.steps, stepsAudio, lang),
+    );
+    final note = record.notes ?? '';
+    final hasSeed =
+        cropVariety != null || record.batchNumber != null || record.plantingDate != null;
 
     return PopScope(
       canPop: false,
@@ -505,921 +560,445 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
         if (!didPop) _goBack();
       },
       child: Scaffold(
-        backgroundColor: isDark ? AppColors.canvasDark : AppColors.canvas,
+        backgroundColor: c.canvas,
+        bottomNavigationBar: BottomButtons(
+          main: switch (status) {
+            LeafStatus.sick => listen,
+            LeafStatus.healthy =>
+              PillButton(label: 'Next leaf', icon: 'camera-bold', onPressed: _retake),
+            LeafStatus.unsure => PillButton(
+                key: const Key('result-retake'),
+                label: 'Take photo again',
+                icon: 'camera-bold',
+                onPressed: _retake,
+              ),
+          },
+          side: status == LeafStatus.sick
+              ? PillButton(
+                  label: 'All ${copy.steps.length} steps',
+                  kind: PillKind.soft,
+                  onPressed: () => Scrollable.ensureVisible(
+                    _stepsKey.currentContext!,
+                    duration: const Duration(milliseconds: 300),
+                    curve: Curves.easeOut,
+                  ),
+                )
+              : listen,
+        ),
         body: CustomScrollView(
-        slivers: [
-          // ── Hero Banner with Leaf Sample Image ─────────────────────────────
-          SliverAppBar(
-            expandedHeight: hasImage ? 260 : 130,
-            pinned: true,
-            backgroundColor: AppColors.forestDark,
-            foregroundColor: Colors.white,
-            elevation: 0,
-            leading: IconButton(
-              key: const Key('result-back'),
-              icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-              onPressed: _goBack,
-            ),
-            title: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                MaizeGuardLogo(size: 20, isDark: true),
-                SizedBox(width: AppSpacing.xs + 2),
-                Flexible(
-                  child: Text(
-                    'Diagnostic Result',
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
+          slivers: [
+            SliverAppBar(
+              pinned: true,
+              automaticallyImplyLeading: false,
+              toolbarHeight: 64,
+              elevation: 0,
+              scrolledUnderElevation: 0,
+              backgroundColor: status.block,
+              systemOverlayStyle: SystemUiOverlayStyle.dark,
+              titleSpacing: 16,
+              title: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  RoundButton(
+                    key: const Key('result-back'),
+                    icon: 'arrow-left-linear',
+                    label: 'Back',
+                    onPressed: _goBack,
+                  ),
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: StatusChip(
+                      icon: status.icon,
+                      label: status == LeafStatus.sick
+                          ? (recs.actToday ? 'Sick, act today' : 'Sick, act soon')
+                          : status.word,
                     ),
                   ),
+                ],
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: _ResultBlock(
+                status: status,
+                imagePath: record.imagePath,
+                title: switch (status) {
+                  LeafStatus.sick => disease.name,
+                  LeafStatus.healthy => 'Your maize looks healthy',
+                  LeafStatus.unsure => 'We need a clearer photo',
+                },
+                summary:
+                    status == LeafStatus.unsure ? 'Do not treat your maize yet.' : copy.summary,
+                confidence: result.confidence,
+                onCompare: _compare,
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+              // One child, so "All steps" can find the steps from anywhere.
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_voiceProblem != null) ...[
+                      Note(
+                          icon: 'info-circle-linear', color: UiColors.unsure, text: _voiceProblem!),
+                      const SizedBox(height: 20),
+                    ],
+                    ...switch (status) {
+                      LeafStatus.sick => [
+                          Text('Do this first', key: _stepsKey, style: heading),
+                          const SizedBox(height: 10),
+                          for (final (i, step) in copy.steps.indexed)
+                            _Step(
+                                number: i + 1, text: step, detail: i == 0 ? kReadLabelFirst : null),
+                          const SizedBox(height: 12),
+                          const Note(
+                            icon: 'shield-warning-bold',
+                            color: UiColors.brand,
+                            title: 'Before you spray',
+                            text:
+                                'Read the label for how much to use, what to wear and how long to '
+                                'wait before harvest. Not sure? Ask an extension officer.',
+                          ),
+                          const SizedBox(height: 28),
+                          Text('Next season', style: heading),
+                          const SizedBox(height: 4),
+                          for (final tip in copy.nextSeason) _Tick(tip),
+                        ],
+                      LeafStatus.healthy => [
+                          Text('Keep it healthy', style: heading),
+                          const _IconLine('calendar-linear', 'Check again in 7 to 10 days'),
+                          const _IconLine('leaf-linear', 'Look more often in wet weather'),
+                        ],
+                      LeafStatus.unsure => [
+                          Text('For a better photo', style: heading),
+                          const _IconLine('sun-2-linear', 'Stand in good light'),
+                          const _IconLine('target-linear', 'Fill the box with one leaf'),
+                          const _IconLine('smartphone-linear', 'Hold the phone still'),
+                        ],
+                    },
+                    const SizedBox(height: 28),
+                    if (wantsAdvice) ...[
+                      _buildAdvice(lang, fetchAdvice),
+                      const SizedBox(height: 12),
+                    ],
+                    Material(
+                      color: c.soft,
+                      borderRadius: BorderRadius.circular(28),
+                      clipBehavior: Clip.antiAlias,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Column(
+                          children: [
+                            MoreRow(
+                              icon: 'chart-square-linear',
+                              title: 'Compare with other diseases',
+                              subtitle: '${percentLabel(result.confidence)} sure',
+                              onTap: _compare,
+                            ),
+                            // Seed label captured before this scan (T23)
+                            if (hasSeed)
+                              MoreRow(
+                                key: const Key('result-seed-label'),
+                                icon: 'leaf-linear',
+                                title: 'Seed: ${cropVariety ?? 'name not read'}',
+                                subtitle: [
+                                  if (record.batchNumber != null) 'Batch ${record.batchNumber}',
+                                  if (record.plantingDate != null) 'Planted ${record.plantingDate}',
+                                ].join('\n').nullIfEmpty,
+                              ),
+                            MoreRow(
+                              icon: 'global-linear',
+                              title: 'Voice and advice in ${lang.nativeName}',
+                              subtitle: 'Change language',
+                              onTap: () => showLanguageSheet(context),
+                            ),
+                            MoreRow(
+                              icon: 'pen-linear',
+                              title: note.isEmpty ? 'Add a note' : 'Your note',
+                              subtitle: note.isEmpty ? 'Weather, spray used, where it was' : note,
+                              onTap: () => _editNote(record),
+                            ),
+                            MoreRow(
+                              icon: 'trash-bin-minimalistic-linear',
+                              title: 'Delete this check',
+                              subtitle: 'Removes the photo too',
+                              onTap: () => _delete(scanId),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 28),
+                    Text('Did we get it right?', style: heading),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _feedbackButton('correct', 'Yes', 'like-linear', 1, record),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _feedbackButton('incorrect', 'No', 'dislike-linear', 0, record),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    _feedbackButton('uncertain', 'I don’t know', null, -1, record),
+                  ],
                 ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _feedbackButton(String key, String label, String? icon, int value, ScanRecord record) {
+    final selected = record.feedback == value;
+    return PillButton(
+      key: Key('feedback-$key'),
+      label: label,
+      icon: selected ? 'check-circle-bold' : icon,
+      selected: selected,
+      kind: selected ? PillKind.primary : PillKind.soft,
+      onPressed: () => _recordFeedback(record.id!, value),
+    );
+  }
+
+  Widget _buildAdvice(DisplayLanguage lang, VoidCallback fetch) {
+    final c = UiColors.of(context);
+    final body = UiText.body.copyWith(color: c.text);
+    final advice = _aiAdvice;
+    final playing = _activePlayingSection == AudioSection.advice;
+    return Block(
+      color: c.soft,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('More advice', style: UiText.heading.copyWith(color: c.text)),
+          const SizedBox(height: 2),
+          // Says where this text came from: built-in rules must never read as
+          // a model's reply (T26).
+          Text(
+            switch (_aiSource) {
+              'offline' => _aiLanguageNote == null
+                  ? 'Offline guidance, saved in the app'
+                  : 'Offline guidance, $_aiLanguageNote',
+              'groq' => 'Written online by AI (${_aiModel ?? 'Groq'}). It can be wrong.',
+              _ => 'Needs internet',
+            },
+            key: const Key('result-advice-source'),
+            style: UiText.label.copyWith(color: c.textSecondary),
+          ),
+          const SizedBox(height: 10),
+          if (_aiSource == 'offline' && _aiOfflineReason != null) ...[
+            Text(_aiOfflineReason!, style: UiText.label.copyWith(color: c.textSecondary)),
+            const SizedBox(height: 10),
+          ],
+          if (_loadingAi)
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.all(12),
+                child: CircularProgressIndicator(color: UiColors.brand),
+              ),
+            )
+          else if (advice != null) ...[
+            Text(
+              advice,
+              style: body,
+              maxLines: _adviceExpanded ? null : 5,
+              overflow: _adviceExpanded ? null : TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 4,
+              children: [
+                _TextAction(
+                  label: _adviceExpanded ? 'Show less' : 'Read all',
+                  onPressed: () => setState(() => _adviceExpanded = !_adviceExpanded),
+                ),
+                _TextAction(
+                  label: _activeLoadingSection == AudioSection.advice
+                      ? 'Loading voice'
+                      : (playing ? 'Stop' : 'Listen'),
+                  icon: playing ? 'stop-bold' : 'volume-loud-linear',
+                  onPressed: () => _playSectionAudio(AudioSection.advice, advice, lang),
+                ),
+                _TextAction(label: 'Ask again', icon: 'restart-linear', onPressed: fetch),
               ],
             ),
-            flexibleSpace: FlexibleSpaceBar(
-              background: hasImage
-                  ? Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        Image.file(File(resolvedImagePath), fit: BoxFit.cover),
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.black.withValues(alpha: 0.25),
-                                Colors.transparent,
-                                AppColors.forestDark.withValues(alpha: 0.95),
-                              ],
-                              stops: const [0.0, 0.45, 1.0],
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          top: 50,
-                          right: AppSpacing.md,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.55),
-                              borderRadius: AppRadii.full,
-                              border: Border.all(color: Colors.white24),
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                MaizeGuardLogo(size: 13, isDark: true),
-                                SizedBox(width: 4),
-                                Text(
-                                  'MaizeGuard Specimen',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    )
-                  : Container(
-                      color: AppColors.forestDark,
-                      child: Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const MaizeGuardLogo(
-                              size: 56,
-                              isDark: true,
-                            ),
-                            const SizedBox(height: AppSpacing.xs),
-                            Text(
-                              'MaizeGuard Foliage Analysis',
-                              style: AppTypography.caption.copyWith(
-                                color: Colors.white70,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+          ] else if (_aiError != null) ...[
+            Text(_aiError!, style: body),
+            const SizedBox(height: 4),
+            _TextAction(label: 'Ask again', icon: 'restart-linear', onPressed: fetch),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+extension on String {
+  String? get nullIfEmpty => isEmpty ? null : this;
+}
+
+/// The colour block at the top: photo, sticker, name and how sure the app is.
+class _ResultBlock extends StatelessWidget {
+  const _ResultBlock({
+    required this.status,
+    required this.imagePath,
+    required this.title,
+    required this.summary,
+    required this.confidence,
+    required this.onCompare,
+  });
+
+  final LeafStatus status;
+  final String imagePath;
+  final String title;
+  final String summary;
+  final double confidence;
+  final VoidCallback onCompare;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+      decoration: BoxDecoration(
+        color: status.block,
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(36)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: 140,
+            child: Row(
+              children: [
+                if (imagePath.isNotEmpty) ...[
+                  Flexible(child: _photo()),
+                  const SizedBox(width: 28),
+                ],
+                Sticker(status.sticker, height: 128),
+              ],
             ),
           ),
-
-          // ── Main Content ──────────────────────────────────────────────────
-          SliverPadding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            sliver: SliverList(
-              delegate: SliverChildListDelegate([
-                // 1. Diagnosis Primary Card
-                AppCard(
-                  surfaceColor: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
-                  borderColor: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
-                  borderRadius: BorderRadius.circular(24),
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  disease.name,
-                                  style: AppTypography.h2.copyWith(
-                                    color: isDark ? AppColors.charcoal50 : AppColors.charcoal900,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'Pathogen: ${disease.shortName} · Model Latency: ${result.latencyMs.toStringAsFixed(0)}ms',
-                                  style: AppTypography.caption.copyWith(
-                                    color: AppColors.charcoal500,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          SeverityBadge(
-                            classId: result.classId,
-                            label: recs.urgencyLabel,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      ConfidenceMeter(
-                        confidence: result.confidence,
-                        classId: result.classId,
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: AppSpacing.md),
-
-                // Seed label captured before this scan (T23)
-                if (record.cropVariety != null ||
-                    record.batchNumber != null ||
-                    record.plantingDate != null) ...[
-                  AppCard(
-                    key: const Key('result-seed-label'),
-                    surfaceColor: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
-                    borderColor: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
-                    borderRadius: BorderRadius.circular(24),
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.qr_code_rounded, size: 18, color: AppColors.emeraldBase),
-                            const SizedBox(width: AppSpacing.xs),
-                            Text(
-                              'SEED LABEL ON THIS SCAN',
-                              style: AppTypography.overline.copyWith(
-                                color: AppColors.emeraldBase,
-                                letterSpacing: 1.1,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                        for (final field in [
-                          ('Variety', record.cropVariety),
-                          ('Batch', record.batchNumber),
-                          ('Planted', record.plantingDate),
-                        ])
-                          if (field.$2 != null)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 2),
-                              child: Text(
-                                '${field.$1}: ${field.$2}',
-                                style: AppTypography.bodySmall.copyWith(
-                                  color: isDark ? AppColors.charcoal200 : AppColors.charcoal800,
-                                ),
-                              ),
-                            ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                ],
-
-                // 2. Low-Confidence Retake Alert
-                if (isLowConf) ...[
-                  Container(
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    decoration: BoxDecoration(
-                      color: AppColors.warning.withValues(alpha: 0.12),
-                      borderRadius: AppRadii.md,
-                      border: Border.all(color: AppColors.warning.withValues(alpha: 0.4)),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Icon(Icons.warning_amber_rounded, color: AppColors.warning, size: 22),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Low confidence (below ${(ConfidenceThresholds.low * 100).round()}%) — retake recommended',
-                                style: AppTypography.bodyMedium.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.warning,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Ensure direct daylight, clean the camera lens, and hold the leaf flat inside the frame for optimum neural feature extraction.',
-                                style: AppTypography.bodySmall.copyWith(
-                                  color: isDark ? AppColors.charcoal300 : AppColors.charcoal700,
-                                ),
-                              ),
-                              const SizedBox(height: AppSpacing.sm),
-                              AppButton(
-                                key: const Key('result-retake'),
-                                label: 'Retake photo',
-                                icon: Icons.camera_alt_rounded,
-                                variant: AppButtonVariant.secondary,
-                                onPressed: _retake,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                ],
-
-                // 3. Audio Advisory Bar (Immediate Diagnostic Result Voice)
-                AudioAdvisoryBar(
-                  title: 'Diagnostic Report Voice',
-                  subtitle: _activePlayingSection == AudioSection.result
-                      ? 'Playing diagnostic report...'
-                      : 'Auto-plays on arrival · Tap to replay',
-                  isPlaying: _activePlayingSection == AudioSection.result,
-                  isLoading: _activeLoadingSection == AudioSection.result,
-                  language: lang.label,
-                  onTogglePlay: () => _playSectionAudio(
-                    AudioSection.result,
-                    resultAudioText,
-                    lang,
-                  ),
-                  onSelectLanguage: () => _showLanguageModal(
-                    context,
-                    ref,
-                    result: result,
-                    cropVariety: cropVariety,
-                    groqKey: groqKey,
-                  ),
-                ),
-
-                const SizedBox(height: AppSpacing.md),
-
-                // 4. Clinical Treatment & Agronomic Action Tabs
-                AppCard(
-                  surfaceColor: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
-                  borderColor: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
-                  borderRadius: BorderRadius.circular(24),
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(Icons.medication_outlined, size: 20, color: AppColors.emeraldBase),
-                          const SizedBox(width: AppSpacing.xs),
-                          Expanded(
-                            child: Text(
-                              'RECOMMENDED TREATMENT PLAN',
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.overline.copyWith(
-                                color: AppColors.emeraldBase,
-                                letterSpacing: 1.1,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      // Dedicated Treatment Plan Audio Player
-                      AudioAdvisoryBar(
-                        title: 'Treatment Plan Voice',
-                        subtitle: _activePlayingSection == AudioSection.treatment
-                            ? 'Playing treatment guidelines...'
-                            : 'Listen to step-by-step treatment actions',
-                        isPlaying: _activePlayingSection == AudioSection.treatment,
-                        isLoading: _activeLoadingSection == AudioSection.treatment,
-                        language: lang.label,
-                        onTogglePlay: () => _playSectionAudio(
-                          AudioSection.treatment,
-                          treatmentAudioText,
-                          lang,
-                        ),
-                        onSelectLanguage: () => _showLanguageModal(
-                          context,
-                          ref,
-                          result: result,
-                          cropVariety: cropVariety,
-                          groqKey: groqKey,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      // Segmented Tab Selector
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            _TreatmentTabChip(
-                              label: 'Immediate Action',
-                              isSelected: _activeTreatmentTab == 0,
-                              onTap: () => setState(() => _activeTreatmentTab = 0),
-                            ),
-                            const SizedBox(width: AppSpacing.xs),
-                            _TreatmentTabChip(
-                              label: 'Cultural Controls',
-                              isSelected: _activeTreatmentTab == 1,
-                              onTap: () => setState(() => _activeTreatmentTab = 1),
-                            ),
-                            const SizedBox(width: AppSpacing.xs),
-                            _TreatmentTabChip(
-                              label: 'Fungicides (NG)',
-                              isSelected: _activeTreatmentTab == 2,
-                              onTap: () => setState(() => _activeTreatmentTab = 2),
-                            ),
-                            const SizedBox(width: AppSpacing.xs),
-                            _TreatmentTabChip(
-                              label: 'Prevention',
-                              isSelected: _activeTreatmentTab == 3,
-                              onTap: () => setState(() => _activeTreatmentTab = 3),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Divider(height: AppSpacing.lg),
-                      _buildTreatmentContent(disease, recs, _activeTreatmentTab),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: AppSpacing.md),
-
-                // 5. Groq AI Agronomic Advisor (GPT OSS 120B Frontier Model)
-                AppCard(
-                  surfaceColor: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
-                  borderColor: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
-                  borderRadius: BorderRadius.circular(24),
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: isDark ? AppColors.forestDark : AppColors.primaryContainer,
-                              borderRadius: AppRadii.sm,
-                            ),
-                            child: const Icon(
-                              Icons.psychology_outlined,
-                              size: 20,
-                              color: AppColors.emeraldBase,
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Agronomic Assistant',
-                                  style: AppTypography.h3.copyWith(
-                                    color: isDark ? Colors.white : AppColors.charcoal900,
-                                  ),
-                                ),
-                                // Says where this text came from: built-in
-                                // rules must never read as a model's reply (T26).
-                                Text(
-                                  switch (_aiSource) {
-                                    'offline' => _aiLanguageNote == null
-                                        ? 'Offline guidance · built-in agronomic rules'
-                                        : 'Offline guidance · $_aiLanguageNote',
-                                    'groq' => 'Answered online by ${_aiModel ?? 'a Groq model'}',
-                                    _ => 'Online when a key is set, built-in rules otherwise',
-                                  },
-                                  key: const Key('result-advice-source'),
-                                  style: AppTypography.caption.copyWith(
-                                    color: AppColors.charcoal400,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      if (_aiSource == 'offline' && _aiOfflineReason != null) ...[
-                        Container(
-                          padding: const EdgeInsets.all(AppSpacing.sm),
-                          decoration: BoxDecoration(
-                            color: AppColors.charcoal400.withValues(alpha: 0.12),
-                            borderRadius: AppRadii.sm,
-                          ),
-                          child: Text(
-                            _aiOfflineReason!,
-                            style: AppTypography.caption.copyWith(color: AppColors.charcoal400),
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                      ],
-                      if (_aiError != null) ...[
-                        Container(
-                          padding: const EdgeInsets.all(AppSpacing.sm),
-                          decoration: BoxDecoration(
-                            color: AppColors.danger.withValues(alpha: 0.12),
-                            borderRadius: AppRadii.sm,
-                            border: Border.all(color: AppColors.danger.withValues(alpha: 0.4)),
-                          ),
-                          child: Text(_aiError!, style: AppTypography.caption.copyWith(color: AppColors.danger)),
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                      ],
-                      if (_loadingAi) ...[
-                        Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(AppSpacing.lg),
-                            child: Column(
-                              children: [
-                                const SizedBox(
-                                  width: 28,
-                                  height: 28,
-                                  child: CircularProgressIndicator(
-                                    color: AppColors.emeraldBase,
-                                    strokeWidth: 2.5,
-                                  ),
-                                ),
-                                const SizedBox(height: AppSpacing.sm),
-                                Text(
-                                  'Asking the agronomic assistant…',
-                                  style: AppTypography.bodySmall,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ] else if (_aiAdvice != null) ...[
-                        // Dedicated Groq AI Advisor Voice Player
-                        AudioAdvisoryBar(
-                          title: 'Groq Advisor Voice',
-                          subtitle: _activePlayingSection == AudioSection.aiAdvisor
-                              ? 'Speaking AI agronomic advisory...'
-                              : 'Listen to frontier advice in ${lang.label}',
-                          isPlaying: _activePlayingSection == AudioSection.aiAdvisor,
-                          isLoading: _activeLoadingSection == AudioSection.aiAdvisor,
-                          language: lang.label,
-                          onTogglePlay: () => _playSectionAudio(
-                            AudioSection.aiAdvisor,
-                            aiAudioText ?? '',
-                            lang,
-                          ),
-                          onSelectLanguage: () => _showLanguageModal(
-                            context,
-                            ref,
-                            result: result,
-                            cropVariety: cropVariety,
-                            groqKey: groqKey,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                        Container(
-                          padding: const EdgeInsets.all(AppSpacing.md),
-                          decoration: BoxDecoration(
-                            color: isDark ? AppColors.charcoal950.withValues(alpha: 0.5) : AppColors.surfaceMuted,
-                            borderRadius: AppRadii.md,
-                            border: Border.all(color: isDark ? AppColors.charcoal800 : AppColors.charcoal200),
-                          ),
-                          child: SelectableText(
-                            AiAdvisor.sanitizeAiText(_aiAdvice!),
-                            style: AppTypography.bodyMedium.copyWith(
-                              color: isDark ? AppColors.charcoal100 : AppColors.charcoal900,
-                              height: 1.6,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            Flexible(
-                              child: TextButton.icon(
-                                onPressed: () => _fetchGroqAdvice(
-                                  result,
-                                  cropVariety,
-                                  groqKey,
-                                  lang.label,
-                                  scanId: currentScanId,
-                                ),
-                                icon: const Icon(Icons.refresh_rounded, size: 16),
-                                label: const Text(
-                                  'Regenerate Advice',
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                style: TextButton.styleFrom(
-                                  foregroundColor: AppColors.emeraldBase,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ] else ...[
-                        Text(
-                          'Ask for agronomic guidance written for Nigerian conditions. It needs an internet connection and an API key; without either, the built-in guidance is used.',
-                          style: AppTypography.bodySmall.copyWith(
-                            color: isDark ? AppColors.charcoal300 : AppColors.charcoal700,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        AppButton(
-                          label: lang.isEnglish
-                              ? 'Request Groq Agronomic Advice'
-                              : 'Request Advice in ${lang.label}',
-                          icon: Icons.psychology_rounded,
-                          backgroundColor: AppColors.primary,
-                          onPressed: () => _fetchGroqAdvice(
-                            result,
-                            cropVariety,
-                            groqKey,
-                            lang.label,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: AppSpacing.md),
-
-                // 6. Neural Probability Spectrum
-                AppCard(
-                  surfaceColor: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
-                  borderColor: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
-                  borderRadius: BorderRadius.circular(24),
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'NEURAL NETWORK PROBABILITY SPECTRUM',
-                        style: AppTypography.overline.copyWith(
-                          color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
-                          letterSpacing: 1.1,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      ...List.generate(4, (i) {
-                        const labels = ['Northern Leaf Blight (NCLB)', 'Common Rust', 'Gray Leaf Spot (GLS)', 'Healthy Crop'];
-                        final score = result.allScores.length > i ? result.allScores[i] : 0.0;
-                        final isTop = i == result.classId;
-
-                        final color = switch (i) {
-                          0 => AppColors.nclb,
-                          1 => AppColors.rust,
-                          2 => AppColors.gls,
-                          3 => AppColors.healthy,
-                          _ => AppColors.charcoal500,
-                        };
-
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    labels[i],
-                                    style: AppTypography.bodySmall.copyWith(
-                                      fontWeight: isTop ? FontWeight.w800 : FontWeight.w600,
-                                      color: isTop ? color : (isDark ? AppColors.inkSecondaryDark : AppColors.inkSecondary),
-                                    ),
-                                  ),
-                                  Text(
-                                    '${(score * 100).toStringAsFixed(1)}%',
-                                    style: AppTypography.caption.copyWith(
-                                      fontWeight: FontWeight.w800,
-                                      color: isTop ? color : (isDark ? AppColors.inkMutedDark : AppColors.inkMuted),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              ClipRRect(
-                                borderRadius: AppRadii.full,
-                                child: LinearProgressIndicator(
-                                  value: score,
-                                  minHeight: 8,
-                                  backgroundColor: color.withValues(alpha: 0.12),
-                                  valueColor: AlwaysStoppedAnimation(color),
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      }),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: AppSpacing.md),
-
-                // 7. Clinical Feedback Rating Card (F65)
-                AppCard(
-                  surfaceColor: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
-                  borderColor: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
-                  borderRadius: BorderRadius.circular(24),
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: Column(
-                    children: [
-                      Text(
-                        'Was this diagnosis right?',
-                        style: AppTypography.h3.copyWith(
-                          color: isDark ? Colors.white : AppColors.charcoal900,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        'Does this diagnosis match your physical inspection of the crop?',
-                        textAlign: TextAlign.center,
-                        style: AppTypography.bodySmall.copyWith(
-                          color: AppColors.charcoal500,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          // Expanded so all three fit a 320px phone (T29).
-                          Expanded(
-                            child: _FeedbackOption(
-                              key: const Key('feedback-correct'),
-                              icon: Icons.check_circle_outline_rounded,
-                              label: 'Correct',
-                              selected: existingFeedback == 1,
-                              color: AppColors.healthy,
-                              onTap: currentScanId != null
-                                  ? () => _recordFeedback(currentScanId, 1)
-                                  : null,
-                            ),
-                          ),
-                          Expanded(
-                            child: _FeedbackOption(
-                              key: const Key('feedback-incorrect'),
-                              icon: Icons.highlight_off_rounded,
-                              label: 'Incorrect',
-                              selected: existingFeedback == 0,
-                              color: AppColors.danger,
-                              onTap: currentScanId != null
-                                  ? () => _recordFeedback(currentScanId, 0)
-                                  : null,
-                            ),
-                          ),
-                          Expanded(
-                            child: _FeedbackOption(
-                              key: const Key('feedback-uncertain'),
-                              icon: Icons.help_outline_rounded,
-                              label: 'Uncertain',
-                              selected: existingFeedback == -1,
-                              color: AppColors.charcoal400,
-                              onTap: currentScanId != null
-                                  ? () => _recordFeedback(currentScanId, -1)
-                                  : null,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: AppSpacing.lg),
-                Center(
+          const SizedBox(height: 12),
+          Text(title, style: UiText.display.copyWith(color: UiColors.ink)),
+          const SizedBox(height: 6),
+          Text(summary, style: UiText.body.copyWith(color: UiColors.ink)),
+          const SizedBox(height: 12),
+          Semantics(
+            button: true,
+            child: Material(
+              color: Colors.white,
+              shape: const StadiumBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onCompare,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const MaizeGuardLogo(size: 16),
-                      const SizedBox(width: AppSpacing.xs),
-                      Text(
-                        'Diagnosed on this phone by the MaizeGuard model',
-                        style: AppTypography.caption.copyWith(
-                          color: AppColors.charcoal400,
-                          fontSize: 11,
+                      const SolarIcon('chart-square-linear', color: UiColors.ink),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text.rich(
+                          TextSpan(children: [
+                            TextSpan(
+                                text: '${percentLabel(confidence)} sure', style: UiText.strong),
+                            const TextSpan(text: '  Compare', style: UiText.body),
+                          ]),
+                          style: const TextStyle(color: UiColors.ink),
                         ),
                       ),
+                      const SizedBox(width: 6),
+                      const SolarIcon('alt-arrow-right-linear', size: 20, color: UiColors.ink),
                     ],
                   ),
                 ),
-
-                const SizedBox(height: AppSpacing.xxl),
-              ]),
+              ),
             ),
           ),
         ],
-        ),
       ),
     );
   }
 
-  Widget _buildTreatmentContent(DiseaseInfo disease, Recommendation recs, int tabIndex) {
-    switch (tabIndex) {
-      case 0:
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: recs.immediateAction.map((action) => _BulletItem(text: action)).toList(),
-        );
-      case 1:
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: disease.treatments
-              .where((t) => !t.toLowerCase().contains('fungicide') && !t.toLowerCase().contains('spray'))
-              .map((t) => _BulletItem(text: t))
-              .toList(),
-        );
-      case 2:
-        // Straight from the actives table, so the tab, the prompt and the voice
-        // script name the same chemistry (T25).
-        if (recs.needsRetake) {
-          return const _BulletItem(
-            text: 'Confirm the diagnosis before applying anything — this photo was not clear enough to be sure.',
-          );
-        }
-        if (disease.actives.isEmpty) {
-          return const _BulletItem(
-            text: 'No fungicide is needed for this diagnosis. Keep scouting the field.',
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ...disease.actives.map((a) => _BulletItem(text: a)),
-            const _BulletItem(
-              text: 'Rate, pre-harvest interval and protective equipment are on the product label. Confirm the product with your extension officer.',
-            ),
-          ],
-        );
-      case 3:
-      default:
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: disease.prevention.map((p) => _BulletItem(text: p)).toList(),
-        );
-    }
-  }
-
-  void _showLanguageModal(
-    BuildContext context,
-    WidgetRef ref, {
-    ClassificationResult? result,
-    String? cropVariety,
-    String? groqKey,
-  }) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppColors.surfaceDark,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        final current = ref.watch(displayLanguageProvider);
-        final yarnKey = ref.watch(yarnGptKeyProvider) ?? AppEnv.yarnGptApiKey;
-        return Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Select Advisory Language', style: AppTypography.h3.copyWith(color: Colors.white)),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                'Voice and AI advice language',
-                style: AppTypography.caption.copyWith(color: AppColors.charcoal400),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              ...DisplayLanguage.values.map(
-                (l) => ListTile(
-                  title: Text(l.label, style: const TextStyle(color: Colors.white)),
-                  subtitle: Text(
-                    voiceEngineLabel(l, hasYarnKey: yarnKey.isNotEmpty),
-                    style: const TextStyle(color: AppColors.charcoal400, fontSize: 12),
-                  ),
-                  trailing: current == l ? const Icon(Icons.check_rounded, color: AppColors.emeraldBase) : null,
-                  onTap: () {
-                    _stopAudio();
-                    ref.read(displayLanguageProvider.notifier).set(l);
-                    if (_aiAdvice != null && result != null) {
-                      _fetchGroqAdvice(result, cropVariety, groqKey, l.label);
-                    }
-                    Navigator.pop(ctx);
-                  },
-                ),
-              ),
+  Widget _photo() => Transform.rotate(
+        angle: -0.035,
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 152, maxHeight: 124),
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: const [
+              BoxShadow(color: Color(0x26000000), blurRadius: 10, offset: Offset(0, 4)),
             ],
           ),
-        );
-      },
-    );
-  }
-}
-
-class _TreatmentTabChip extends StatelessWidget {
-  final String label;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  const _TreatmentTabChip({
-    required this.label,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.sm,
-          vertical: AppSpacing.xs,
-        ),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? (isDark ? AppColors.forestDark : AppColors.primaryContainer)
-              : Colors.transparent,
-          borderRadius: AppRadii.sm,
-          border: Border.all(
-            color: isSelected
-                ? AppColors.emeraldBase
-                : (isDark ? AppColors.charcoal700 : AppColors.charcoal300),
-            width: isSelected ? 1.5 : 1.0,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(15),
+            child: SizedBox.expand(
+              child: Image.file(
+                File(PathResolver.resolve(imagePath)),
+                fit: BoxFit.cover,
+                semanticLabel: 'Your leaf photo',
+                errorBuilder: (_, __, ___) => Center(
+                  child: Text('Photo is missing',
+                      textAlign: TextAlign.center, style: UiText.tab.copyWith(color: UiColors.ink)),
+                ),
+              ),
+            ),
           ),
         ),
-        child: Text(
-          label,
-          style: AppTypography.caption.copyWith(
-            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-            color: isSelected
-                ? (isDark ? Colors.white : AppColors.primary)
-                : (isDark ? AppColors.charcoal400 : AppColors.charcoal600),
-          ),
-        ),
-      ),
-    );
-  }
+      );
 }
 
-class _BulletItem extends StatelessWidget {
+class _Step extends StatelessWidget {
+  const _Step({required this.number, required this.text, this.detail});
+  final int number;
   final String text;
-  const _BulletItem({required this.text});
+
+  /// Set on the first step only, which stands out on its own card.
+  final String? detail;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+    final c = UiColors.of(context);
+    final first = detail != null;
+    return Container(
+      padding: EdgeInsets.all(first ? 16 : 0)
+          .add(EdgeInsets.symmetric(horizontal: first ? 0 : 16, vertical: first ? 0 : 10)),
+      decoration:
+          first ? BoxDecoration(color: c.soft, borderRadius: BorderRadius.circular(28)) : null,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 6,
-            height: 6,
-            margin: const EdgeInsets.only(top: 7, right: AppSpacing.sm),
-            decoration: const BoxDecoration(
-              color: AppColors.emeraldBase,
-              shape: BoxShape.circle,
-            ),
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+            alignment: Alignment.center,
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(color: first ? c.action : c.soft, shape: BoxShape.circle),
+            child: Text('$number',
+                textScaler: TextScaler.noScaling,
+                style: UiText.strong.copyWith(color: first ? c.onAction : c.text)),
           ),
+          const SizedBox(width: 14),
           Expanded(
-            child: Text(
-              text,
-              style: AppTypography.bodyMedium.copyWith(
-                color: isDark ? AppColors.charcoal100 : AppColors.charcoal800,
-                height: 1.5,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(text, style: (first ? UiText.strong : UiText.body).copyWith(color: c.text)),
+                  if (first) Text(detail!, style: UiText.label.copyWith(color: c.textSecondary)),
+                ],
               ),
             ),
           ),
@@ -1429,66 +1008,72 @@ class _BulletItem extends StatelessWidget {
   }
 }
 
-class _FeedbackOption extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final Color color;
-  final VoidCallback? onTap;
-
-  const _FeedbackOption({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.color,
-    this.onTap,
-  });
+class _Tick extends StatelessWidget {
+  const _Tick(this.text);
+  final String text;
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
-      excludeSemantics: true,
-      child: GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 2),
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.sm,
-          vertical: AppSpacing.sm,
-        ),
-        decoration: BoxDecoration(
-          color: selected ? color.withValues(alpha: 0.2) : Colors.transparent,
-          borderRadius: AppRadii.md,
-          border: Border.all(
-            color: selected ? color : AppColors.charcoal700,
-            width: selected ? 1.5 : 1.0,
+    final c = UiColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SolarIcon('check-circle-bold', color: c.healthyText),
+          const SizedBox(width: 12),
+          Expanded(child: Text(text, style: UiText.body.copyWith(color: c.text))),
+        ],
+      ),
+    );
+  }
+}
+
+class _IconLine extends StatelessWidget {
+  const _IconLine(this.icon, this.text);
+  final String icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = UiColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Row(
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: c.soft, shape: BoxShape.circle),
+            child: SolarIcon(icon, color: c.text),
           ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 18, color: selected ? color : AppColors.charcoal400),
-            const SizedBox(width: AppSpacing.xs),
-            // Shrinks rather than overflowing on a 320px phone (T29).
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.bodySmall.copyWith(
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: selected ? color : AppColors.charcoal400,
-                ),
-              ),
-            ),
-          ],
-        ),
+          const SizedBox(width: 14),
+          Expanded(child: Text(text, style: UiText.body.copyWith(color: c.text))),
+        ],
       ),
+    );
+  }
+}
+
+class _TextAction extends StatelessWidget {
+  const _TextAction({required this.label, required this.onPressed, this.icon});
+  final String label;
+  final String? icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = UiColors.of(context).text;
+    return TextButton.icon(
+      style: TextButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        foregroundColor: color,
       ),
+      onPressed: onPressed,
+      icon: icon == null ? null : SolarIcon(icon!, size: 20, color: color),
+      label: Text(label, style: UiText.label.copyWith(color: color)),
     );
   }
 }

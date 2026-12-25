@@ -103,6 +103,6 @@ void main() {
     ));
     await _settle(tester);
 
-    expect(find.text('Uncertain'), findsOneWidget);
+    expect(find.text('You said: I don’t know'), findsOneWidget);
   });
 }

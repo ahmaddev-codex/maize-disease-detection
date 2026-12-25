@@ -39,20 +39,5 @@ void main() {
 
       expect(find.byType(MaizeGuardWordmark), findsNWidgets(2));
     });
-
-    testWidgets('MaizeGuardBrandCard renders brand assets and metadata cleanly', (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: MaizeGuardBrandCard(),
-          ),
-        ),
-      );
-
-      expect(find.byType(MaizeGuardBrandCard), findsOneWidget);
-      expect(find.byType(MaizeGuardWordmark), findsOneWidget);
-      expect(find.text('Clinical'), findsOneWidget);
-      expect(find.textContaining('v1.0.0'), findsOneWidget);
-    });
   });
 }

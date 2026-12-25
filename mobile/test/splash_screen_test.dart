@@ -1,41 +1,48 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:maizeguard/design_system/components/brand_logo.dart';
+import 'package:go_router/go_router.dart';
+import 'package:maizeguard/providers/service_providers.dart';
+import 'package:maizeguard/screens/language_sheet.dart';
 import 'package:maizeguard/screens/splash_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'fakes/fake_services.dart';
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
+  Future<void> open(WidgetTester tester) async {
+    await tester.pumpWidget(ProviderScope(
+      overrides: [classifierServiceProvider.overrideWithValue(FakeClassifierService())],
+      child: MaterialApp.router(
+        routerConfig: GoRouter(routes: [
+          GoRoute(path: '/', builder: (_, __) => const Text('HOME')),
+          GoRoute(path: '/splash', builder: (_, __) => const SplashScreen()),
+          GoRoute(path: '/language', builder: (_, __) => const LanguageScreen()),
+        ], initialLocation: '/splash'),
+      ),
+    ));
+    expect(find.text('MaizeGuard'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+  }
 
-  group('SplashScreen Tests', () {
-    testWidgets('SplashScreen renders centered pulsing logo container and brand identity cleanly', (tester) async {
-      await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(
-            home: SplashScreen(),
-          ),
-        ),
-      );
+  testWidgets('the first start asks for a language and keeps the answer', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await open(tester);
 
-      // Verify presence of brand logo and root screen
-      expect(find.byType(SplashScreen), findsOneWidget);
-      expect(find.byType(MaizeGuardLogo), findsOneWidget);
+    expect(find.text('Choose your language'), findsOneWidget);
+    await tester.tap(find.text('Igbo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
 
-      // Advance entrance animation partially
-      await tester.pump(const Duration(milliseconds: 600));
-      expect(find.byType(MaizeGuardLogo), findsOneWidget);
+    expect(find.text('HOME'), findsOneWidget);
+    expect((await SharedPreferences.getInstance()).getInt('display_language'), 2);
+  });
 
-      // Verify brand title and agtech tagline
-      expect(find.text('MaizeGuard'), findsOneWidget);
-      expect(find.text('AI CROP DIAGNOSTICS & HEALTH'), findsOneWidget);
-
-      // Verify offline edge badge and model info
-      expect(find.text('ON-DEVICE NEURAL INFERENCE'), findsOneWidget);
-      expect(find.text('OFFLINE FIRST'), findsOneWidget);
-      expect(find.text('v1.0.0 • MobileNetV3 Quantized'), findsOneWidget);
-
-      // Advance animation further to allow background timers to settle
-      await tester.pump(const Duration(seconds: 3));
-    });
+  testWidgets('later starts go straight to Home', (tester) async {
+    SharedPreferences.setMockInitialValues({'display_language': 0});
+    await open(tester);
+    expect(find.text('HOME'), findsOneWidget);
   });
 }

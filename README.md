@@ -514,7 +514,7 @@ All inference runs on-device — no internet required for core features.
 | **Result** | After scan | Disease class, confidence bars, symptoms, treatments, prevention |
 | **AI Advice** | Advice card on Result | Built-in agronomic rules, or a Groq advisory when a key and a connection are present — the card names which |
 | **OCR** | "Scan Seed Label" on Home | Extracts crop variety, batch number, planting date from seed bag |
-| **Map** | Map icon on Home app bar | OpenStreetMap with GPS-tagged disease pins |
+| **Map** | My field, Map | OpenStreetMap with GPS-tagged disease pins |
 | **Dashboard** | Stats tab | Farm health score, 7-day bar chart, disease breakdown |
 | **History** | History tab | All scans with filter chips, long-press to add notes or delete |
 | **Settings** | Settings tab | Theme, Groq and YarnGPT keys, language, experimental crop-to-box toggle, purge local data |
@@ -531,7 +531,6 @@ All inference runs on-device — no internet required for core features.
 | Database | `sqflite` |
 | State management | `flutter_riverpod` |
 | Navigation | `go_router` |
-| Charts | `fl_chart` |
 | Secure storage | `flutter_secure_storage` |
 | AI networking | `http` (Groq chat completions, YarnGPT speech) |
 | Fonts | `google_fonts` (DM Sans) |

@@ -18,23 +18,19 @@ String? pickTtsLocale(DisplayLanguage lang, Iterable<String> installedLocales) {
   return null;
 }
 
-/// Turns any failure into something a farmer can act on. The snackbar used to
+/// Turns any failure into something a farmer can act on. The message used to
 /// carry the raw exception, class name and host included.
 String friendlyVoiceError(Object error) {
   if (error is SocketException) {
-    return 'No internet connection, so the voice could not be fetched. '
-        'The written advice above is complete.';
+    return 'No internet, so the voice cannot play. The steps are all written here.';
   }
   if (error is TimeoutException) {
-    return 'The voice service did not answer in time. Try again, or read the advice above.';
+    return 'The voice is taking too long. Try again, or read the steps here.';
   }
-  return 'The voice could not be played on this phone. The written advice above is complete.';
+  return 'The voice cannot play on this phone. The steps are all written here.';
 }
 
-/// What the language picker should say about how this language will be spoken,
-/// so the subtitle names the engine that will actually be used.
-String voiceEngineLabel(DisplayLanguage lang, {required bool hasYarnKey}) {
-  if (hasYarnKey) return 'YarnGPT · ${lang.yarnVoice}';
-  if (lang.isEnglish) return 'Device voice · English';
-  return 'Needs a YarnGPT key to speak ${lang.label}';
-}
+/// Warns that [lang] may stay silent, or null when it can be spoken. Few phones
+/// have a Yoruba, Igbo or Hausa voice of their own.
+String? voiceGap(DisplayLanguage lang, {required bool hasYarnKey}) =>
+    hasYarnKey || lang.isEnglish ? null : 'The voice may not work in ${lang.nativeName} yet.';

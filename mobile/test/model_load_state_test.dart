@@ -68,14 +68,15 @@ void main() {
   });
 
   group('HomeScreen model status', () {
-    testWidgets('shows the loaded model variant', (tester) async {
+    testWidgets('a successful load keeps home screen clean with no error pill', (tester) async {
       final container = _containerWith(FakeClassifierService(status: 'EfficientNetB3 · FP16'));
       await container.read(classifierStateProvider.notifier).load();
 
       await _pumpHome(tester, container);
 
-      expect(find.text('EfficientNetB3 · FP16'), findsOneWidget);
+      expect(container.read(classifierStateProvider).phase, ClassifierPhase.ready);
       expect(find.byKey(const Key('model-retry-button')), findsNothing);
+      expect(find.text('Disease model failed to load'), findsNothing);
     });
 
     testWidgets('a failed load shows an error with a Retry that reloads the model', (tester) async {

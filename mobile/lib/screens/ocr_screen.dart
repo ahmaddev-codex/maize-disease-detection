@@ -1,13 +1,16 @@
+import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import '../design_system/design_system.dart';
+import 'package:intl/intl.dart';
+import '../design_system/field_ui.dart';
 import '../models/scan_record.dart';
 import '../providers/app_provider.dart';
-import '../services/ocr_parser.dart';
 import '../services/ocr_service.dart';
 
+/// Reads a seed bag label; what it says goes with the next leaf check.
 class OcrScreen extends ConsumerStatefulWidget {
   const OcrScreen({super.key});
   @override
@@ -15,315 +18,277 @@ class OcrScreen extends ConsumerStatefulWidget {
 }
 
 class _OcrScreenState extends ConsumerState<OcrScreen> {
-  OcrFields? _fields;
   bool _isProcessing = false;
   String? _error;
-  String? _dateError;
-
-  final _varietyCtrl = TextEditingController();
-  final _batchCtrl   = TextEditingController();
-  final _dateCtrl    = TextEditingController();
-
-  @override
-  void dispose() {
-    _varietyCtrl.dispose();
-    _batchCtrl.dispose();
-    _dateCtrl.dispose();
-    super.dispose();
-  }
 
   Future<void> _scan(ImageSource source) async {
-    final picked = await ImagePicker().pickImage(source: source);
-    if (picked == null) return;
-    setState(() {
-      _isProcessing = true;
-      _error = null;
-    });
-    try {
-      final result = await OcrService.instance.extractFields(picked.path);
-      _varietyCtrl.text = result.cropVariety ?? '';
-      _batchCtrl.text   = result.batchNumber  ?? '';
-      _dateCtrl.text    = result.plantingDate  ?? '';
-      setState(() {
-        _fields = result;
-        _isProcessing = false;
-      });
-    } catch (e) {
-      setState(() {
-        _error = e.toString();
-        _isProcessing = false;
-      });
+    setState(() => _error = null);
+    // The iOS picker crashes on a device without a camera, such as a simulator.
+    if (source == ImageSource.camera) {
+      try {
+        if ((await availableCameras()).isEmpty) {
+          if (mounted) setState(() => _error = 'This phone has no camera. Choose a photo instead.');
+          return;
+        }
+      } catch (e) {
+        debugPrint('[OCR] camera check notice: $e');
+      }
     }
-  }
 
-  void _attach() {
-    if (_fields == null) return;
-    if (!isValidPlantingDate(_dateCtrl.text)) {
-      setState(() => _dateError = 'Enter a real date as YYYY-MM-DD, e.g. 2024-03-15');
-      return;
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 1920,
+        maxHeight: 1080,
+      );
+      if (picked == null || !mounted) return;
+      setState(() => _isProcessing = true);
+      final fields = await OcrService.instance.extractFields(picked.path);
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => SeedCheckScreen(fields: fields)),
+      );
+    } catch (e) {
+      debugPrint('[OCR] scanning failed: $e');
+      if (mounted) setState(() => _error = 'The label could not be read. Try another photo.');
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
     }
-    final corrected = OcrFields(
-      cropVariety: _varietyCtrl.text.trim().isEmpty ? null : _varietyCtrl.text.trim(),
-      batchNumber: _batchCtrl.text.trim().isEmpty ? null : _batchCtrl.text.trim(),
-      plantingDate: _dateCtrl.text.trim().isEmpty ? null : _dateCtrl.text.trim(),
-      rawText: _fields!.rawText,
-    );
-    ref.read(pendingOcrProvider.notifier).state = corrected;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Seed metadata linked — will attach to your next leaf scan'),
-      ),
-    );
-    context.push('/camera');
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final c = UiColors.of(context);
     final pending = ref.watch(pendingOcrProvider);
-    final hasFields = _fields != null;
 
-    return Scaffold(
-      backgroundColor: isDark ? AppColors.canvasDark : AppColors.canvas,
-      appBar: AppBar(
-        backgroundColor: isDark ? AppColors.canvasDark : AppColors.canvas,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        title: Row(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark, // the top block is light in both themes
+      child: Scaffold(
+        backgroundColor: c.canvas,
+        bottomNavigationBar: BottomButtons(
+          main: PillButton(
+            label: _isProcessing ? 'Reading' : 'Take photo',
+            icon: 'camera-bold',
+            loading: _isProcessing,
+            onPressed: _isProcessing ? null : () => _scan(ImageSource.camera),
+          ),
+          side: PillButton(
+            label: 'Photos',
+            icon: 'gallery-linear',
+            kind: PillKind.soft,
+            onPressed: _isProcessing ? null : () => _scan(ImageSource.gallery),
+          ),
+        ),
+        body: ListView(
+          padding: EdgeInsets.zero,
           children: [
-            MaizeGuardLogo(size: 22, isDark: isDark),
-            const SizedBox(width: AppSpacing.sm),
-            Text(
-              'Seed Bag Label OCR Scanner',
-              style: AppTypography.h3.copyWith(
-                fontWeight: FontWeight.w800,
-                color: isDark ? AppColors.inkPrimaryDark : AppColors.inkPrimary,
+            Container(
+              padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 8, 16, 24),
+              decoration: const BoxDecoration(
+                color: UiColors.seed,
+                borderRadius: BorderRadius.vertical(bottom: Radius.circular(36)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  RoundButton(
+                    icon: 'arrow-left-linear',
+                    label: 'Back',
+                    onPressed: () => Navigator.maybePop(context),
+                  ),
+                  const Center(child: Sticker('seed-bag', height: 230)),
+                  const SizedBox(height: 20),
+                  Text('Scan your seed bag', style: UiText.display.copyWith(color: UiColors.ink)),
+                  const SizedBox(height: 6),
+                  Text('We read the seed name, batch and planting date.',
+                      style: UiText.body.copyWith(color: UiColors.ink)),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_error != null) ...[
+                    Note(
+                      icon: 'danger-triangle-bold',
+                      color: UiColors.sick,
+                      text: _error!,
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  if (pending != null) ...[
+                    Block(
+                      color: UiColors.healthy,
+                      padding: const EdgeInsets.fromLTRB(18, 8, 8, 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Saved for your next check: '
+                              '${pending.cropVariety ?? pending.batchNumber ?? 'planting date'}',
+                              style: UiText.label.copyWith(color: UiColors.ink),
+                            ),
+                          ),
+                          TextButton(
+                            style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
+                            onPressed: () => ref.read(pendingOcrProvider.notifier).state = null,
+                            child: Text('Clear', style: UiText.label.copyWith(color: UiColors.ink)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  Text('Lay the bag flat so the printed label is easy to read.',
+                      style: UiText.body.copyWith(color: c.textSecondary)),
+                ],
               ),
             ),
           ],
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.md, AppSpacing.md, 100),
-        children: [
-          // Active Linked Metadata Banner
-          if (pending != null) ...[
-            Container(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              decoration: BoxDecoration(
-                color: isDark ? AppColors.folderGreen.withValues(alpha: 0.25) : AppColors.folderGreenLight,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: isDark ? AppColors.folderGreen.withValues(alpha: 0.4) : AppColors.folderGreen,
-                  width: 1.0,
-                ),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.check_circle_rounded, color: AppColors.folderGreen, size: 22),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Seed Metadata Active',
-                          style: AppTypography.bodySmall.copyWith(
-                            fontWeight: FontWeight.w800,
-                            color: isDark ? Colors.white : const Color(0xFF065F46),
-                          ),
-                        ),
-                        Text(
-                          'Linked: ${pending.cropVariety ?? "Unknown Variety"}',
-                          style: AppTypography.caption.copyWith(
-                            color: isDark ? AppColors.inkSecondaryDark : AppColors.inkSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () => ref.read(pendingOcrProvider.notifier).state = null,
-                    child: const Text('Clear', style: TextStyle(color: AppColors.folderCoral, fontWeight: FontWeight.w700)),
-                  ),
-                ],
+    );
+  }
+}
+
+/// What was read from the label, for the farmer to correct.
+class SeedCheckScreen extends ConsumerStatefulWidget {
+  const SeedCheckScreen({super.key, required this.fields});
+  final OcrFields fields;
+
+  @override
+  ConsumerState<SeedCheckScreen> createState() => _SeedCheckScreenState();
+}
+
+class _SeedCheckScreenState extends ConsumerState<SeedCheckScreen> {
+  late String? _name = widget.fields.cropVariety;
+  late String? _batch = widget.fields.batchNumber;
+  late String? _planted = widget.fields.plantingDate; // YYYY-MM-DD
+
+  bool get _empty => _name == null && _batch == null && _planted == null;
+
+  Future<void> _edit(String title, String? value, ValueChanged<String?> save) async {
+    final text = await editText(context, title: title, initial: value ?? '');
+    if (text != null) setState(() => save(text.isEmpty ? null : text));
+  }
+
+  Future<void> _pickDate() async {
+    final today = DateTime.now();
+    final first = DateTime(2000);
+    final last = today.add(const Duration(days: 365));
+    final read = _planted == null ? null : DateTime.tryParse(_planted!);
+    final date = await showDatePicker(
+      context: context,
+      initialDate: read == null || read.isBefore(first) || read.isAfter(last) ? today : read,
+      firstDate: first,
+      lastDate: last,
+    );
+    if (date != null) setState(() => _planted = DateFormat('yyyy-MM-dd').format(date));
+  }
+
+  void _save() {
+    ref.read(pendingOcrProvider.notifier).state = OcrFields(
+      cropVariety: _name,
+      batchNumber: _batch,
+      plantingDate: _planted,
+      rawText: widget.fields.rawText,
+    );
+    // The seed page is done too: back from the camera goes to where it opened.
+    final router = GoRouter.of(context);
+    Navigator.of(context).pop();
+    router.pushReplacement('/camera');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = UiColors.of(context);
+    final read = _planted == null ? null : DateTime.tryParse(_planted!);
+    return Scaffold(
+      backgroundColor: c.canvas,
+      bottomNavigationBar: BottomButtons(
+        main: PillButton(
+          label: 'Save and check a leaf',
+          icon: 'check-circle-bold',
+          onPressed: _empty ? null : _save,
+        ),
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: RoundButton(
+                icon: 'arrow-left-linear',
+                label: 'Back',
+                soft: true,
+                onPressed: () => Navigator.pop(context),
               ),
             ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: 10),
+            Text(_empty ? 'We could not read it' : 'Is this right?',
+                style: UiText.display.copyWith(color: c.text)),
+            const SizedBox(height: 6),
+            Text(
+              _empty
+                  ? 'Tap a line to fill it in, or go back and take another photo.'
+                  : 'Tap a line to change it.',
+              style: UiText.body.copyWith(color: c.textSecondary),
+            ),
+            const SizedBox(height: 16),
+            _Line('Seed name', _name, () => _edit('Seed name', _name, (v) => _name = v)),
+            _Line('Batch', _batch, () => _edit('Batch', _batch, (v) => _batch = v)),
+            _Line(
+                'Planted', read == null ? null : DateFormat('d MMMM yyyy').format(read), _pickDate),
+            if (_planted != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
+                  onPressed: () => setState(() => _planted = null),
+                  child: Text('Remove the date', style: UiText.label.copyWith(color: c.text)),
+                ),
+              ),
           ],
+        ),
+      ),
+    );
+  }
+}
 
-          // Guidance Card
-          AppCard(
-            surfaceColor: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
-            borderColor: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
-            borderRadius: BorderRadius.circular(24),
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: isDark ? AppColors.folderGreen.withValues(alpha: 0.25) : AppColors.folderGreenLight,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: const MaizeGuardLogo(size: 24, isDark: false),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Text(
-                    'Capture the printed label on your certified maize seed package to automatically read the crop variety, seed lot batch number, and planting date.',
-                    style: AppTypography.bodySmall.copyWith(
-                      color: isDark ? AppColors.inkSecondaryDark : AppColors.inkSecondary,
-                      height: 1.5,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+class _Line extends StatelessWidget {
+  const _Line(this.label, this.value, this.onTap);
+  final String label;
+  final String? value;
+  final VoidCallback onTap;
 
-          const SizedBox(height: AppSpacing.md),
-
-          // Action Buttons
-          Row(
-            children: [
-              Expanded(
-                child: AppButton(
-                  label: 'Camera',
-                  icon: Icons.camera_alt_outlined,
-                  backgroundColor: AppColors.forestDark,
-                  onPressed: _isProcessing ? null : () => _scan(ImageSource.camera),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: AppButton(
-                  label: 'Gallery',
-                  icon: Icons.photo_library_outlined,
-                  variant: AppButtonVariant.secondary,
-                  onPressed: _isProcessing ? null : () => _scan(ImageSource.gallery),
-                ),
-              ),
-            ],
-          ),
-
-          if (_isProcessing) ...[
-            const SizedBox(height: AppSpacing.lg),
-            Center(
-              child: Column(
-                children: [
-                  const CircularProgressIndicator(color: AppColors.emeraldBase),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text('Parsing label text with on-device ML Kit OCR…', style: AppTypography.bodySmall),
-                ],
-              ),
-            ),
-          ],
-
-          if (_error != null) ...[
-            const SizedBox(height: AppSpacing.md),
-            Container(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              decoration: BoxDecoration(
-                color: AppColors.danger.withValues(alpha: 0.12),
-                borderRadius: AppRadii.md,
-                border: Border.all(color: AppColors.danger.withValues(alpha: 0.4)),
-              ),
-              child: Text(_error!, style: const TextStyle(color: AppColors.danger)),
-            ),
-          ],
-
-          // Form to review & correct OCR extraction
-          if (hasFields) ...[
-            const SizedBox(height: AppSpacing.lg),
-            AppCard(
-              surfaceColor: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
-              borderColor: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
-              borderRadius: BorderRadius.circular(24),
-              padding: const EdgeInsets.all(AppSpacing.md),
+  @override
+  Widget build(BuildContext context) {
+    final c = UiColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Block(
+        color: c.soft,
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
+        onTap: onTap,
+        child: Row(
+          children: [
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Extracted Agronomic Metadata',
-                    style: AppTypography.h3.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: isDark ? AppColors.inkPrimaryDark : AppColors.inkPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Review and adjust values below prior to linking to field scan:',
-                    style: AppTypography.caption.copyWith(
-                      color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  AppTextField(
-                    label: 'Crop Variety',
-                    hint: 'e.g. Oba Super 2, SAMMAZ 15',
-                    controller: _varietyCtrl,
-                    prefixIcon: Icons.grass_rounded,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  AppTextField(
-                    label: 'Lot / Batch Number',
-                    hint: 'e.g. BATCH-2024-NG04',
-                    controller: _batchCtrl,
-                    prefixIcon: Icons.qr_code_rounded,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  AppTextField(
-                    label: 'Planting Date',
-                    hint: 'YYYY-MM-DD',
-                    controller: _dateCtrl,
-                    prefixIcon: Icons.calendar_today_rounded,
-                    errorText: _dateError,
-                    onChanged: (_) {
-                      if (_dateError != null) setState(() => _dateError = null);
-                    },
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  AppButton(
-                    label: 'Attach Seed Metadata to Next Scan',
-                    icon: Icons.link_rounded,
-                    backgroundColor: AppColors.folderGreen,
-                    onPressed: _attach,
-                  ),
+                  Text(label, style: UiText.label.copyWith(color: c.textSecondary)),
+                  Text(value ?? 'Not found',
+                      style:
+                          UiText.heading.copyWith(color: value == null ? c.textSecondary : c.text)),
                 ],
               ),
             ),
-            const SizedBox(height: AppSpacing.md),
-            AppCard(
-              surfaceColor: isDark ? AppColors.obsidianSurface : AppColors.paperSurface,
-              borderColor: isDark ? AppColors.obsidianBorder : AppColors.paperBorder,
-              borderRadius: BorderRadius.circular(24),
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'RAW DETECTED TEXT STREAM',
-                    style: AppTypography.overline.copyWith(
-                      color: isDark ? AppColors.inkMutedDark : AppColors.inkMuted,
-                      letterSpacing: 1.1,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  SelectableText(
-                    _fields!.rawText.isEmpty ? '(No textual patterns recognized)' : _fields!.rawText,
-                    style: TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 11,
-                      color: isDark ? AppColors.inkSecondaryDark : AppColors.inkSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            SolarIcon('pen-linear', color: c.text),
           ],
-        ],
+        ),
       ),
     );
   }

@@ -96,18 +96,16 @@ void main() {
     });
   });
 
-  group('the language picker tells the truth about the engine', () {
-    test('with a key, the YarnGPT voice is named', () {
-      expect(voiceEngineLabel(DisplayLanguage.english, hasYarnKey: true), 'YarnGPT · Jude');
-      expect(voiceEngineLabel(DisplayLanguage.hausa, hasYarnKey: true), 'YarnGPT · Zainab');
+  group('the language picker warns when a language may stay silent', () {
+    test('nothing to warn about with a key, or in English', () {
+      expect(voiceGap(DisplayLanguage.hausa, hasYarnKey: true), isNull);
+      expect(voiceGap(DisplayLanguage.english, hasYarnKey: false), isNull);
     });
 
-    test('without a key, English falls back to the device and others cannot speak', () {
-      expect(voiceEngineLabel(DisplayLanguage.english, hasYarnKey: false).toLowerCase(),
-          contains('device'));
-      final hausa = voiceEngineLabel(DisplayLanguage.hausa, hasYarnKey: false).toLowerCase();
-      expect(hausa, contains('key'));
-      expect(hausa, isNot(contains('.env')));
+    test('without a key the other languages are flagged, in plain words', () {
+      final hausa = voiceGap(DisplayLanguage.hausa, hasYarnKey: false)!;
+      expect(hausa, contains('Hausa'));
+      expect(hausa.toLowerCase(), isNot(anyOf(contains('.env'), contains('key'))));
     });
   });
 }

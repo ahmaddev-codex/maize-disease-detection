@@ -36,14 +36,6 @@ String? parsePlantingDate(String text) {
   return null;
 }
 
-/// Validates the planting-date field on the OCR review form. Empty is allowed.
-bool isValidPlantingDate(String value) {
-  final trimmed = value.trim();
-  if (trimmed.isEmpty) return true;
-  final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(trimmed);
-  return m != null && _isoDate(int.parse(m[1]!), int.parse(m[2]!), int.parse(m[3]!)) != null;
-}
-
 String? _isoDate(int year, int month, int day) {
   if (month < 1 || month > 12 || day < 1) return null;
   final date = DateTime(year, month, day);
