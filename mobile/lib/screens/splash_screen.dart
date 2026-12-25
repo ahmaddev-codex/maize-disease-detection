@@ -1,16 +1,12 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../design_system/design_system.dart';
+import '../design_system/field_ui.dart';
 import '../providers/app_provider.dart';
 import '../providers/classifier_state.dart';
 
-/// Minimalist, serene animated splash screen for MaizeGuard.
-///
-/// Simply displays the brand logo inside a container with a calm,
-/// breathing background pulse animation while warming up on-device
-/// runtime services in the background.
+/// Shown while the disease model and the saved checks load.
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
@@ -18,126 +14,72 @@ class SplashScreen extends ConsumerStatefulWidget {
   ConsumerState<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends ConsumerState<SplashScreen>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _pulseCtrl;
-  late final Animation<double> _pulseScale;
-  late final Animation<double> _pulseOpacity;
-
+class _SplashScreenState extends ConsumerState<SplashScreen> {
   @override
   void initState() {
     super.initState();
-
-    // Continuous calm ambient pulse
-    _pulseCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1600),
-    )..repeat(reverse: true);
-
-    _pulseScale = Tween<double>(begin: 0.96, end: 1.05).animate(
-      CurvedAnimation(parent: _pulseCtrl, curve: Curves.easeInOut),
-    );
-
-    _pulseOpacity = Tween<double>(begin: 0.15, end: 0.35).animate(
-      CurvedAnimation(parent: _pulseCtrl, curve: Curves.easeInOut),
-    );
-
-    _startInitialization();
+    _start();
   }
 
-  @override
-  void dispose() {
-    _pulseCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _startInitialization() async {
-    final stopwatch = Stopwatch()..start();
-
-    // Background pre-warming; a failure becomes a retryable state shown on Home.
+  Future<void> _start() async {
+    // Long enough not to flash past on a fast phone.
+    final shown = Future<void>.delayed(const Duration(milliseconds: 1200));
+    ref.read(readAloudProvider); // starts loading, so the first result obeys it
+    // After this frame: a provider must not change while the page is building.
+    await Future<void>.delayed(Duration.zero);
+    if (!mounted) return;
     await ref.read(classifierStateProvider.notifier).load();
-
+    if (!mounted) return;
     try {
       await ref.read(scanListProvider.notifier).load();
     } catch (e) {
-      debugPrint('[Splash] Database load notice: $e');
+      debugPrint('[Splash] saved checks did not load: $e');
     }
-
-    // Minimum display duration for a calm, premium pulse feel (2.0 seconds)
-    const minDurationMs = 2000;
-    final elapsed = stopwatch.elapsedMilliseconds;
-    if (elapsed < minDurationMs) {
-      await Future.delayed(Duration(milliseconds: minDurationMs - elapsed));
-    }
-
+    final firstOpen = !await hasChosenLanguage();
+    await shown;
     if (!mounted) return;
-
-    try {
-      context.go('/');
-    } catch (_) {
-      // Fallback for isolated widget test environments
-    }
+    context.go(firstOpen ? '/language' : '/');
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.forestDark,
-      body: Center(
-        child: AnimatedBuilder(
-          animation: _pulseCtrl,
-          builder: (context, child) {
-            return Stack(
-              alignment: Alignment.center,
-              children: [
-                // Outer pulsing background ambient aura
-                Transform.scale(
-                  scale: _pulseScale.value * 1.18,
-                  child: Container(
-                    width: 144,
-                    height: 144,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppColors.emeraldBase.withValues(
-                        alpha: _pulseOpacity.value,
-                      ),
-                    ),
-                  ),
-                ),
-                // Main logo container with gentle breathing scale
-                Transform.scale(
-                  scale: _pulseScale.value,
-                  child: Container(
-                    width: 112,
-                    height: 112,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.white.withValues(alpha: 0.08),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.20),
-                        width: 1.5,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.emeraldBase.withValues(
-                            alpha: _pulseOpacity.value,
-                          ),
-                          blurRadius: 32,
-                          spreadRadius: 2,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        backgroundColor: UiColors.brand,
+        body: Semantics(
+          label: 'MaizeGuard is opening',
+          excludeSemantics: true,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final h = constraints.maxHeight;
+              return Stack(
+                alignment: Alignment.topCenter,
+                children: [
+                  Positioned(
+                    top: h * 0.16,
+                    child: Column(
+                      children: [
+                        Image.asset('assets/images/logo_ink.png', height: h * 0.14),
+                        const SizedBox(height: 18),
+                        Text(
+                          'MaizeGuard',
+                          textScaler: TextScaler.noScaling,
+                          style: UiText.display
+                              .copyWith(fontSize: 46, color: UiColors.ink, letterSpacing: -1.8),
                         ),
                       ],
                     ),
-                    child: const Center(
-                      child: MaizeGuardLogo(
-                        size: 66,
-                        isDark: true,
-                      ),
-                    ),
                   ),
-                ),
-              ],
-            );
-          },
+                  // Runs off the bottom edge.
+                  Positioned(
+                    bottom: -h * 0.03,
+                    child: Image.asset('assets/stickers/cob-large.png', height: h * 0.54),
+                  ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );

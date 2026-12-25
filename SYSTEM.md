@@ -148,7 +148,6 @@ maize-disease-detection/
 ├── run_all.sh          # Full pipeline: Phases 1 → 2 → 3 → 4 → 5
 ├── setup_env.sh        # Python venv creation + pip install
 ├── requirements.txt
-├── PLAN.md             # Build tracker (task checklist)
 └── SYSTEM.md           # This file
 ```
 
@@ -417,7 +416,7 @@ key the farmer supplies.
 | Live camera | ✅ | ✅ |
 | Gallery picker | ✅ | ✅ |
 | OCR seed scanner | ✅ | ✅ |
-| Generated advice (Groq) | needs key + network | needs key + network |
+| Generated advice (Groq) | needs server + network | needs server + network |
 | Yoruba / Igbo / Hausa speech | YarnGPT, else device voice | YarnGPT, else device voice |
 
 ### Architecture
@@ -457,9 +456,11 @@ flutter pub get
 flutter run --dart-define-from-file=.env.json
 ```
 
-`.env.json` is optional: without keys the app still classifies, and the
-advice card says it is using the built-in rules. Release builds ship with no
-keys at all (ADR-003).
+`.env.json` holds one optional value, `API_BASE_URL`: the address of the
+server in `server/`, which holds the Groq and YarnGPT keys. If it is not given,
+the app uses the live server. If it is empty, the app
+still classifies, and the advice card says it is using the built-in rules. The
+app contains no keys (ADR-003).
 
 ### Inference Pipeline Detail
 
@@ -595,7 +596,7 @@ Key packages:
 | keras | 3.x | Model definition |
 | opencv-python | 4.9+ | Image preprocessing |
 | pytesseract | 0.3.10 | OCR (requires tesseract 5 binary) |
-| fuzzywuzzy | 0.18.0 | Variety name matching |
+| python-Levenshtein | 0.25.1 | Variety name matching |
 | tflite-runtime | latest | UAV companion computer inference |
 | folium | latest | UAV interactive heatmap |
 | rasterio | optional | GeoTIFF orthomosaic loading |

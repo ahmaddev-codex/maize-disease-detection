@@ -32,11 +32,7 @@ dependencies:
   flutter_riverpod: ^2.5.1
 
   # ── Storage ───────────────────────────────────────────────────────────────
-  flutter_secure_storage: ^9.2.2
   shared_preferences: ^2.3.1
-
-  # ── Charts ────────────────────────────────────────────────────────────────
-  fl_chart: ^0.68.0
 
   # ── Networking ────────────────────────────────────────────────────────────
   http: ^1.2.1
@@ -44,18 +40,12 @@ dependencies:
   # ── Navigation ────────────────────────────────────────────────────────────
   go_router: ^14.1.4
 
-  # ── Fonts ─────────────────────────────────────────────────────────────────
-  google_fonts: ^6.2.1
-
   # ── Utilities ─────────────────────────────────────────────────────────────
   intl: ^0.19.0
   path_provider: ^2.1.4
-  permission_handler: ^11.3.1
   flutter_tts: ^4.0.2
   audioplayers: ^6.0.0
   crypto: ^3.0.3
-
-  cupertino_icons: ^1.0.8
 
 dev_dependencies:
   flutter_test:
@@ -72,5 +62,33 @@ flutter:
   assets:
     - assets/models/
     - assets/images/
-    # Bundled DM Sans weights: google_fonts uses these instead of fetching over HTTP.
-    - google_fonts/
+    - assets/solar/
+    - assets/stickers/
+    - assets/examples/
+    - assets/fonts/
+
+  fonts:
+    - family: Geist
+      fonts:
+        - asset: assets/fonts/Geist-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Geist-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Geist-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Geist-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Geist-ExtraBold.ttf
+          weight: 800
+        - asset: assets/fonts/Geist-Black.ttf
+          weight: 900
+    - family: GeistMono
+      fonts:
+        - asset: assets/fonts/GeistMono-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/GeistMono-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/GeistMono-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/GeistMono-Bold.ttf
+          weight: 700

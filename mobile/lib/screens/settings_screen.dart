@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../design_system/design_system.dart';
+import '../design_system/field_ui.dart';
 import '../providers/app_provider.dart';
+import '../providers/classifier_state.dart';
+import '../services/voice_fallback.dart';
+
+const _version = '1.0.0';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -10,455 +14,93 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  final _groqCtrl = TextEditingController();
-  final _yarnCtrl = TextEditingController();
-  bool _groqObscure = true;
-  bool _yarnObscure = true;
-  bool _groqKeySaved = false;
-  bool _yarnKeySaved = false;
   bool _clearing = false;
 
   @override
-  void initState() {
-    super.initState();
-    final groq = ref.read(groqKeyProvider);
-    if (groq != null && groq.isNotEmpty) {
-      _groqCtrl.text = groq;
-      _groqKeySaved = true;
-    }
-    final yarn = ref.read(yarnGptKeyProvider);
-    if (yarn != null && yarn.isNotEmpty) {
-      _yarnCtrl.text = yarn;
-      _yarnKeySaved = true;
-    }
-  }
-
-  @override
-  void dispose() {
-    _groqCtrl.dispose();
-    _yarnCtrl.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final isDark = ref.watch(isDarkModeProvider);
-
+    final c = UiColors.of(context);
+    final checks = ref.watch(scanListProvider).length;
     return Scaffold(
-      backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surface,
-      appBar: AppBar(
-        title: Row(
+      backgroundColor: c.canvas,
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           children: [
-            MaizeGuardLogo(size: 24, isDark: isDark),
-            const SizedBox(width: AppSpacing.sm),
-            const Text('System & Settings'),
+            Text('Settings', style: UiText.display.copyWith(color: c.text)),
+            const SizedBox(height: 14),
+            const _LanguageCard(),
+            const SizedBox(height: 12),
+            _Group([
+              _SwitchRow(
+                icon: 'volume-loud-linear',
+                title: 'Read results aloud',
+                subtitle: 'Starts when a result opens',
+                value: ref.watch(readAloudProvider),
+                onToggle: ref.read(readAloudProvider.notifier).toggle,
+              ),
+              _SwitchRow(
+                icon: 'moon-linear',
+                title: 'Dark screen',
+                subtitle: 'For use at night',
+                value: ref.watch(isDarkModeProvider),
+                onToggle: ref.read(isDarkModeProvider.notifier).toggle,
+              ),
+              _SwitchRow(
+                icon: 'target-linear',
+                title: 'Check only the box',
+                subtitle: 'Leaves out the rest of the photo. Still being tested.',
+                value: ref.watch(cropToReticleProvider),
+                onToggle: ref.read(cropToReticleProvider.notifier).toggle,
+              ),
+            ]),
+            const SizedBox(height: 12),
+            _Group([
+              MoreRow(
+                icon: 'trash-bin-minimalistic-linear',
+                title: 'Delete all checks',
+                subtitle: checks == 0 ? 'There are none yet' : 'They are only on this phone',
+                trailing: _clearing
+                    ? SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2.5, color: c.text),
+                      )
+                    : null,
+                onTap: _clearing || checks == 0 ? null : () => _confirmClear(checks),
+              ),
+              MoreRow(
+                icon: 'info-circle-linear',
+                title: 'About MaizeGuard',
+                subtitle: 'Version $_version',
+                onTap: () => _showAbout(context),
+              ),
+            ]),
           ],
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.md, AppSpacing.md, 100),
-        children: [
-          // ── Executive Brand Overview ──────────────────────────────────────
-          const MaizeGuardBrandCard(),
-          const SizedBox(height: AppSpacing.lg),
-
-          // ── Groq AI Assistant Key Configuration ───────────────────────────
-          const _SectionTitle('AGRONOMIC AI ASSISTANT (GROQ)'),
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: AppColors.emeraldBase.withValues(alpha: 0.12),
-                        borderRadius: AppRadii.sm,
-                      ),
-                      child: const Icon(Icons.psychology_outlined, size: 20, color: AppColors.emeraldBase),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Groq API Key', style: AppTypography.h3),
-                          Text(
-                            'GPT OSS 120B Frontier Reasoning Model',
-                            style: AppTypography.caption.copyWith(color: AppColors.charcoal400),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (_groqKeySaved)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: AppColors.healthy.withValues(alpha: 0.12),
-                          borderRadius: AppRadii.full,
-                          border: Border.all(color: AppColors.healthy.withValues(alpha: 0.3)),
-                        ),
-                        child: Text(
-                          'Active',
-                          style: AppTypography.caption.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.healthy,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  'Powering instant agronomic consultations, chemical treatment regimens, and localized farming recommendations using Groq\'s fastest 120B reasoning engine.',
-                  style: AppTypography.bodySmall.copyWith(
-                    color: isDark ? AppColors.charcoal300 : AppColors.charcoal700,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                AppTextField(
-                  label: 'Groq API Key',
-                  controller: _groqCtrl,
-                  hintText: 'gsk_...',
-                  obscureText: _groqObscure,
-                  prefixWidget: const Icon(Icons.lock_outline_rounded, size: 18),
-                  suffixIcon: IconButton(
-                    icon: Icon(_groqObscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                    onPressed: () => setState(() => _groqObscure = !_groqObscure),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Row(
-                  children: [
-                    Expanded(
-                      child: AppButton(
-                        label: 'Save Groq Key',
-                        icon: Icons.check_circle_outline_rounded,
-                        backgroundColor: AppColors.primary,
-                        onPressed: () async {
-                          final key = _groqCtrl.text.trim();
-                          if (key.isEmpty) return;
-                          await ref.read(groqKeyProvider.notifier).save(key);
-                          if (!context.mounted) return;
-                          setState(() => _groqKeySaved = true);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Groq API key encrypted & saved')),
-                          );
-                        },
-                      ),
-                    ),
-                    if (_groqKeySaved) ...[
-                      const SizedBox(width: AppSpacing.sm),
-                      IconButton(
-                        icon: const Icon(Icons.delete_outline_rounded, color: AppColors.danger),
-                        tooltip: 'Remove Key',
-                        onPressed: () async {
-                          await ref.read(groqKeyProvider.notifier).clear();
-                          _groqCtrl.clear();
-                          if (mounted) setState(() => _groqKeySaved = false);
-                        },
-                      ),
-                    ],
-                  ],
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: AppSpacing.lg),
-
-          // ── YarnGPT Voice Synthesis Key Configuration ─────────────────────
-          const _SectionTitle('LOCAL VOICE SYNTHESIS (YARNGPT)'),
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: AppColors.emeraldBase.withValues(alpha: 0.12),
-                        borderRadius: AppRadii.sm,
-                      ),
-                      child: const Icon(Icons.record_voice_over_outlined, size: 20, color: AppColors.emeraldBase),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('YarnGPT API Key', style: AppTypography.h3),
-                          Text(
-                            'Yoruba, Hausa, & Igbo Authentic Speech Engine',
-                            style: AppTypography.caption.copyWith(color: AppColors.charcoal400),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (_yarnKeySaved)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: AppColors.healthy.withValues(alpha: 0.12),
-                          borderRadius: AppRadii.full,
-                          border: Border.all(color: AppColors.healthy.withValues(alpha: 0.3)),
-                        ),
-                        child: Text(
-                          'Active',
-                          style: AppTypography.caption.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.healthy,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  'Synthesizes natural Nigerian language diagnostic audio directly into Yoruba, Hausa, and Igbo voices for non-literate smallholder farmers.',
-                  style: AppTypography.bodySmall.copyWith(
-                    color: isDark ? AppColors.charcoal300 : AppColors.charcoal700,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                AppTextField(
-                  label: 'YarnGPT API Key',
-                  controller: _yarnCtrl,
-                  hintText: 'sk_live_...',
-                  obscureText: _yarnObscure,
-                  prefixWidget: const Icon(Icons.key_outlined, size: 18),
-                  suffixIcon: IconButton(
-                    icon: Icon(_yarnObscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                    onPressed: () => setState(() => _yarnObscure = !_yarnObscure),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Row(
-                  children: [
-                    Expanded(
-                      child: AppButton(
-                        label: 'Save YarnGPT Key',
-                        icon: Icons.check_circle_outline_rounded,
-                        backgroundColor: AppColors.primary,
-                        onPressed: () async {
-                          final key = _yarnCtrl.text.trim();
-                          if (key.isEmpty) return;
-                          await ref.read(yarnGptKeyProvider.notifier).save(key);
-                          if (!context.mounted) return;
-                          setState(() => _yarnKeySaved = true);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('YarnGPT API key encrypted & saved')),
-                          );
-                        },
-                      ),
-                    ),
-                    if (_yarnKeySaved) ...[
-                      const SizedBox(width: AppSpacing.sm),
-                      IconButton(
-                        icon: const Icon(Icons.delete_outline_rounded, color: AppColors.danger),
-                        tooltip: 'Remove Key',
-                        onPressed: () async {
-                          await ref.read(yarnGptKeyProvider.notifier).clear();
-                          _yarnCtrl.clear();
-                          if (mounted) setState(() => _yarnKeySaved = false);
-                        },
-                      ),
-                    ],
-                  ],
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: AppSpacing.lg),
-
-          // ── Language Preferences ──────────────────────────────────────────
-          const _SectionTitle('ADVISORY & AUDIO LANGUAGE'),
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Diagnostic Voice & Treatment Translation',
-                  style: AppTypography.bodyMedium.copyWith(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Advisory and audio playback language for local farming communities',
-                  style: AppTypography.caption.copyWith(color: AppColors.charcoal400),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Wrap(
-                  spacing: AppSpacing.xs,
-                  runSpacing: AppSpacing.xs,
-                  children: DisplayLanguage.values.map((lang) {
-                    final currentLang = ref.watch(displayLanguageProvider);
-                    final isSelected = currentLang == lang;
-                    return ChoiceChip(
-                      label: Text(lang.label),
-                      selected: isSelected,
-                      selectedColor: AppColors.emeraldBase.withValues(alpha: 0.15),
-                      backgroundColor: isDark ? AppColors.charcoal900 : AppColors.charcoal100,
-                      labelStyle: TextStyle(
-                        color: isSelected ? AppColors.emeraldBase : (isDark ? Colors.white70 : AppColors.charcoal700),
-                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                        fontSize: 12,
-                      ),
-                      side: BorderSide(
-                        color: isSelected ? AppColors.emeraldBase : Colors.transparent,
-                      ),
-                      onSelected: (_) {
-                        ref.read(displayLanguageProvider.notifier).set(lang);
-                      },
-                    );
-                  }).toList(),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: AppSpacing.lg),
-
-          // ── Theme / Display Mode ──────────────────────────────────────────
-          const _SectionTitle('INTERFACE PREFERENCES'),
-          AppCard(
-            child: SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text('High Contrast Dark Field Mode', style: AppTypography.h3),
-              subtitle: Text(
-                'Lighter background with stronger contrast',
-                style: AppTypography.caption.copyWith(color: AppColors.charcoal400),
-              ),
-              value: isDark,
-              activeThumbColor: AppColors.emeraldBase,
-              onChanged: (_) => ref.read(isDarkModeProvider.notifier).toggle(),
-            ),
-          ),
-
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            child: SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text('Diagnose Only the Aligned Box', style: AppTypography.h3),
-              subtitle: Text(
-                'Experimental: crops each photo to the on-screen box before diagnosis',
-                style: AppTypography.caption.copyWith(color: AppColors.charcoal400),
-              ),
-              value: ref.watch(cropToReticleProvider),
-              activeThumbColor: AppColors.emeraldBase,
-              onChanged: (_) => ref.read(cropToReticleProvider.notifier).toggle(),
-            ),
-          ),
-
-          const SizedBox(height: AppSpacing.lg),
-
-          // ── Storage and Diagnostics ───────────────────────────────────────
-          const _SectionTitle('LOCAL DATA ENGINE'),
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: AppColors.danger.withValues(alpha: 0.12),
-                      borderRadius: AppRadii.sm,
-                    ),
-                    child: const Icon(Icons.delete_outline_rounded, color: AppColors.danger),
-                  ),
-                  title: Text('Clear Local Diagnostic Records', style: AppTypography.bodyMedium.copyWith(fontWeight: FontWeight.w700)),
-                  subtitle: Text(
-                    'Permanently purge all scan logs, GPS coordinates, and cached leaf images',
-                    style: AppTypography.caption.copyWith(color: AppColors.charcoal400),
-                  ),
-                  trailing: _clearing
-                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.chevron_right_rounded),
-                  onTap: _clearing ? null : () => _confirmClear(context),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: AppSpacing.lg),
-
-          // ── System Metadata & Edge Runtime Specs ──────────────────────────
-          const _SectionTitle('EDGE RUNTIME SPECIFICATIONS'),
-          const AppCard(
-            child: Column(
-              children: [
-                _SpecRow('Neural Architecture', 'EfficientNetB3 Quantized (INT8 / FP16)'),
-                Divider(height: AppSpacing.md),
-                _SpecRow('Training Corpus', 'PlantVillage, 4,188 samples'),
-                Divider(height: AppSpacing.md),
-                _SpecRow('Active Diagnostic Classes', 'NCLB, Rust, GLS, Healthy Foliage'),
-                Divider(height: AppSpacing.md),
-                _SpecRow('Edge Framework', 'TensorFlow Lite C++ Runtime via FFI'),
-                Divider(height: AppSpacing.md),
-                _SpecRow('Target Agro-Ecological Region', 'Sub-Saharan Africa · Nigeria Focus'),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: AppSpacing.xl),
-
-          // ── Brand Identity Signature ──────────────────────────────────────
-          Center(
-            child: Column(
-              children: [
-                MaizeGuardWordmark(
-                  height: 26,
-                  isDark: isDark,
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  'Autonomous On-Device Foliage Phenotyping',
-                  style: AppTypography.overline.copyWith(
-                    color: AppColors.charcoal500,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 
-  Future<void> _confirmClear(BuildContext ctx) async {
-    final ok = await showDialog<bool>(
-      context: ctx,
-      builder: (dialogCtx) => AlertDialog(
-        title: const Text('Purge All Diagnostic Data?'),
-        content: const Text(
-          'All diagnostic records, geolocation coordinates, captured leaf pictures and saved voice advice will be permanently removed from this device.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogCtx, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogCtx, true),
-            child: const Text('Purge All', style: TextStyle(color: AppColors.danger)),
-          ),
-        ],
-      ),
+  Future<void> _confirmClear(int checks) async {
+    final ok = await confirmDelete(
+      context,
+      title: checks == 1 ? 'Delete your 1 check?' : 'Delete all $checks checks?',
+      body: 'The photos and results will be gone from this phone. You cannot get them back.',
+      keep: checks == 1 ? 'Keep it' : 'Keep them',
+      delete: 'Delete all',
     );
-    if (ok != true || !mounted) return;
+    if (!ok || !mounted) return;
 
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _clearing = true);
     try {
       // Records, captured images and cached speech all go (T21).
       await ref.read(scanListProvider.notifier).clear();
+      messenger.showSnackBar(const SnackBar(content: Text('All checks are deleted.')));
+    } catch (e) {
+      debugPrint('[Settings] clear failed: $e');
       messenger.showSnackBar(
-        const SnackBar(content: Text('Records, photos and saved audio purged')),
+        const SnackBar(content: Text('Some checks could not be deleted. Try again.')),
       );
     } finally {
       if (mounted) setState(() => _clearing = false);
@@ -466,58 +108,137 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 }
 
-class _SectionTitle extends StatelessWidget {
-  final String title;
-  const _SectionTitle(this.title);
+class _LanguageCard extends ConsumerWidget {
+  const _LanguageCard();
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.xs, left: AppSpacing.xs),
-      child: Text(
-        title,
-        style: AppTypography.overline.copyWith(
-          color: AppColors.charcoal500,
-          letterSpacing: 1.1,
-        ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final current = ref.watch(displayLanguageProvider);
+    final gap = voiceGap(current, online: ref.watch(apiBaseUrlProvider) != null);
+    Widget choice(DisplayLanguage l) => Expanded(
+          child: PillButton(
+            label: l.nativeName,
+            icon: l == current ? 'check-circle-bold' : null,
+            kind: l == current ? PillKind.primary : PillKind.white,
+            onBlock: true,
+            selected: l == current,
+            onPressed: () => ref.read(displayLanguageProvider.notifier).set(l),
+          ),
+        );
+    const all = DisplayLanguage.values;
+    return Block(
+      color: UiColors.brand,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Language', style: UiText.heading.copyWith(color: UiColors.ink)),
+          Text(
+            'For the voice and extra advice.',
+            style: UiText.label.copyWith(color: UiColors.ink),
+          ),
+          const SizedBox(height: 12),
+          for (var i = 0; i < all.length; i += 2) ...[
+            if (i > 0) const SizedBox(height: 8),
+            Row(children: [choice(all[i]), const SizedBox(width: 8), choice(all[i + 1])]),
+          ],
+          if (gap != null) ...[
+            const SizedBox(height: 10),
+            Text(gap, style: UiText.label.copyWith(color: UiColors.ink)),
+          ],
+        ],
       ),
     );
   }
 }
 
-class _SpecRow extends StatelessWidget {
-  final String label;
-  final String value;
-  const _SpecRow(this.label, this.value);
+class _Group extends StatelessWidget {
+  const _Group(this.rows);
+  final List<Widget> rows;
 
   @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            label,
-            style: AppTypography.caption.copyWith(
-              color: isDark ? AppColors.charcoal400 : AppColors.charcoal600,
-            ),
+  Widget build(BuildContext context) => Block(
+        color: UiColors.of(context).soft,
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(children: rows),
+      );
+}
+
+class _SwitchRow extends StatelessWidget {
+  const _SwitchRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onToggle,
+  });
+  final String icon, title, subtitle;
+  final bool value;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+        child: MoreRow(
+          icon: icon,
+          title: title,
+          subtitle: subtitle,
+          onTap: onToggle,
+          trailing: Switch(value: value, onChanged: (_) => onToggle()),
+        ),
+      );
+}
+
+Future<void> _showAbout(BuildContext context) => showSheet<void>(
+      context,
+      (_) => const _About(),
+    );
+
+class _About extends ConsumerWidget {
+  const _About();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = UiColors.of(context);
+    final online =
+        ref.watch(apiBaseUrlProvider) == null ? 'Not set up' : 'Set up. Needs internet.';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('About MaizeGuard', style: UiText.title.copyWith(color: c.text)),
+        const SizedBox(height: 4),
+        Text(
+          'Checks a photo of one maize leaf for three diseases, on this phone. '
+          'It can be wrong. Not sure? Ask an extension officer.',
+          style: UiText.body.copyWith(color: c.textSecondary),
+        ),
+        const SizedBox(height: 16),
+        _Group([
+          MoreRow(
+            icon: 'leaf-linear',
+            title: 'Disease model',
+            subtitle: ref.watch(classifierStateProvider).status ?? 'Not loaded',
           ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.right,
-              style: AppTypography.caption.copyWith(
-                fontWeight: FontWeight.w700,
-                color: isDark ? Colors.white : AppColors.charcoal900,
-              ),
-              overflow: TextOverflow.ellipsis,
-            ),
+          MoreRow(
+            icon: 'document-text-linear',
+            title: 'More advice',
+            subtitle: online,
           ),
-        ],
-      ),
+          MoreRow(
+            icon: 'user-speak-linear',
+            title: 'Voice in your language',
+            subtitle: online,
+          ),
+        ]),
+        const SizedBox(height: 12),
+        PillButton(
+          label: 'Licences',
+          kind: PillKind.soft,
+          onPressed: () => showLicensePage(
+            context: context,
+            applicationName: 'MaizeGuard',
+            applicationVersion: _version,
+          ),
+        ),
+      ],
     );
   }
 }

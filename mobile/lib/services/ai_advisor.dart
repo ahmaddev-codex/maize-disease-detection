@@ -4,9 +4,8 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import '../config/app_env.dart';
 import '../constants/diseases.dart';
-import 'advice_prompt.dart';
+import 'advice_mode.dart';
 
 /// Advice plus where it came from. The screen stores the provenance with the
 /// scan, so "offline mode" text is never replayed as if Groq had answered (T24).
@@ -35,20 +34,6 @@ class AdviceResponse {
   bool get isOffline => source == 'offline';
 }
 
-/// Why a request stopped, in words a farmer can act on.
-class _GroqFailure implements Exception {
-  const _GroqFailure(this.reason, {this.fatal = false});
-
-  final String reason;
-
-  /// Retrying another model cannot help: a rejected key, no connection, or the
-  /// deadline has passed.
-  final bool fatal;
-
-  @override
-  String toString() => reason;
-}
-
 class AiAdvisor {
   AiAdvisor._({http.Client? client, Duration? deadline})
       : _client = client,
@@ -56,20 +41,18 @@ class AiAdvisor {
 
   static final AiAdvisor instance = AiAdvisor._();
 
-  /// Lets tests drive the client without a network or a key.
+  /// Lets tests drive the client without a network.
   @visibleForTesting
   factory AiAdvisor.withClient(http.Client client, {Duration? deadline}) =>
       AiAdvisor._(client: client, deadline: deadline);
 
   final http.Client? _client;
 
-  /// Budget for the whole advice request, not per model: five models at 25 s
-  /// each used to leave a farmer watching a spinner for two minutes.
+  /// The server tries its models within this time, so a farmer never watches a
+  /// spinner for longer.
   final Duration _deadline;
 
   http.Client get _http => _client ?? http.Client();
-
-  static const _groqEndpoint = 'https://api.groq.com/openai/v1/chat/completions';
 
   /// Strips all markdown syntax (**, *, #, ##, ###, _, tables, backticks)
   /// so text displays cleanly in UI and reads naturally via voice.
@@ -103,182 +86,70 @@ class AiAdvisor {
     return cleaned.trim();
   }
 
-  String _prompt(int classId, double confidence, String? cropVariety, String language) =>
-      buildAdvicePrompt(
-        classId: classId,
-        confidence: confidence,
-        cropVariety: cropVariety,
-        language: language,
-      );
-
-  String _translatePrompt(String language, String englishContent) => '''
-Translate the following agricultural advisory into $language for a Nigerian smallholder farmer.
-CRITICAL FORMATTING RULES:
-- Never use hashtags (#, ##, ###) or asterisks (** or *).
-- Keep active ingredient names (e.g. mancozeb, azoxystrobin, propiconazole, tebuconazole) in English so they can be matched on a product label.
-- Keep the same structure with plain capitalized headings and simple bullet points (•).
-- Keep language direct, natural, and conversational for voice text-to-speech.
-
----
-$englishContent
----
-''';
-
-  /// Generates agronomic advice using Groq (openai/gpt-oss-120b).
-  /// Falls back seamlessly to built-in offline clinical rules if network or key fails.
+  /// Asks the MaizeGuard server at [baseUrl] for advice. The server writes the
+  /// prompt and holds the key; only the result, variety and language are sent.
+  /// Falls back to the built-in rules whenever that does not work.
   Future<AdviceResponse> getAdvice({
     required int classId,
     required double confidence,
     required String? cropVariety,
-    String? apiKey,
+    required String? baseUrl,
     String language = 'English',
   }) async {
-    final key = (apiKey != null && apiKey.trim().isNotEmpty)
-        ? apiKey.trim()
-        : AppEnv.groqApiKey;
-
-    final prompt = _prompt(classId, confidence, cropVariety, language);
-
-    String reason = 'No API key is set, so the built-in guidance was used.';
-    if (key.isNotEmpty) {
+    var reason = 'Online advice is not set up, so the built-in guidance was used.';
+    if (adviceModeFor(classId: classId, confidence: confidence) == AdviceMode.uncertain) {
+      reason = 'The photo was not clear enough, so the built-in guidance was used.';
+    } else if (baseUrl != null) {
       try {
-        final response = await _callGroq(prompt, key);
-        if (response.text.trim().isNotEmpty) {
-          return AdviceResponse(
-            text: sanitizeAiText(response.text),
-            source: 'groq',
-            language: language,
-            model: response.model,
-          );
+        final response = await _http
+            .post(
+              Uri.parse('$baseUrl/advice'),
+              headers: {'Content-Type': 'application/json'},
+              body: jsonEncode({
+                'classId': classId,
+                'variety': cropVariety,
+                'language': language,
+              }),
+            )
+            .timeout(_deadline);
+        if (response.statusCode == 200) {
+          // The body is UTF-8 JSON, whatever charset the header does or does not name.
+          final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+          final text = sanitizeAiText(data['text'] as String);
+          if (text.isNotEmpty) {
+            return AdviceResponse(
+              text: text,
+              source: 'groq',
+              language: language,
+              model: data['model'] as String?,
+            );
+          }
         }
-        reason = 'The model returned nothing usable, so the built-in guidance was used.';
-      } on _GroqFailure catch (e) {
-        reason = e.reason;
+        debugPrint('[AiAdvisor] server answered ${response.statusCode}');
+        reason = response.statusCode == 429 || response.statusCode == 503
+            ? 'Online advice is busy, so the built-in guidance was used.'
+            : 'Online advice is not available now, so the built-in guidance was used.';
+      } on SocketException {
+        reason = 'No internet connection, so the built-in guidance was used.';
+      } on TimeoutException {
+        reason = 'Online advice did not answer in time, so the built-in guidance was used.';
       } catch (e) {
-        reason = 'The advice service could not be reached, so the built-in guidance was used.';
+        debugPrint('[AiAdvisor] failed: $e');
+        reason = 'Online advice is not available now, so the built-in guidance was used.';
       }
     }
 
     return AdviceResponse(
-      text: sanitizeAiText(_buildOfflineAdvice(classId, confidence, cropVariety, language)),
+      text: sanitizeAiText(_buildOfflineAdvice(classId, confidence, cropVariety)),
       source: 'offline',
       language: 'English', // the built-in rules are written in English only (Q7)
       offlineReason: reason,
     );
   }
 
-  /// Translates result text into [language] via Groq.
-  Future<String> translateResult({
-    required String englishContent,
-    required String language,
-    String? apiKey,
-  }) async {
-    if (language == 'English') return sanitizeAiText(englishContent);
-
-    final key = (apiKey != null && apiKey.trim().isNotEmpty)
-        ? apiKey.trim()
-        : AppEnv.groqApiKey;
-
-    if (key.isNotEmpty) {
-      try {
-        final prompt = _translatePrompt(language, englishContent);
-        final response = await _callGroq(prompt, key);
-        if (response.text.trim().isNotEmpty) {
-          return sanitizeAiText(response.text);
-        }
-      } catch (_) {
-        // Return original if translation service fails
-      }
-    }
-
-    return sanitizeAiText(englishContent);
-  }
-
-  Future<({String text, String model})> _callGroq(String prompt, String apiKey) async {
-    final expiry = DateTime.now().add(_deadline);
-    final client = _http;
-    String lastReason = 'The advice service did not answer, so the built-in guidance was used.';
-
-    for (final model in AppEnv.groqModels) {
-      final remaining = expiry.difference(DateTime.now());
-      if (remaining <= Duration.zero) {
-        throw const _GroqFailure(
-          'The advice service did not answer in time, so the built-in guidance was used.',
-          fatal: true,
-        );
-      }
-
-      try {
-        final response = await client
-            .post(
-              Uri.parse(_groqEndpoint),
-              headers: {
-                'Content-Type': 'application/json',
-                'Authorization': 'Bearer $apiKey',
-              },
-              body: jsonEncode({
-                'model': model,
-                'messages': [
-                  {
-                    'role': 'system',
-                    'content':
-                        'You are an expert agronomist advising Nigerian smallholder maize farmers. Provide practical, field-tested guidance. Do not use markdown headers (#) or bold asterisks (**). Use clean plain text with simple bullet points (•).',
-                  },
-                  {'role': 'user', 'content': prompt},
-                ],
-                'temperature': 0.2,
-                'max_tokens': 800,
-              }),
-            )
-            .timeout(remaining);
-
-        // A rejected key fails the same way on every model, so stop asking.
-        if (response.statusCode == 401 || response.statusCode == 403) {
-          throw const _GroqFailure(
-            'That API key was rejected, so the built-in guidance was used. Check it in Settings.',
-            fatal: true,
-          );
-        }
-
-        if (response.statusCode == 200) {
-          final data = jsonDecode(response.body);
-          // Only 'content' is advice. 'reasoning' is the model thinking aloud
-          // and must never be shown as guidance (T26).
-          final text = data['choices']?[0]?['message']?['content'] as String?;
-          if (text != null && text.trim().isNotEmpty) {
-            return (text: sanitizeAiText(text), model: model);
-          }
-          lastReason = 'The model returned nothing usable, so the built-in guidance was used.';
-          continue;
-        }
-
-        lastReason = 'The advice service answered with an error (${response.statusCode}), '
-            'so the built-in guidance was used.';
-      } on _GroqFailure {
-        rethrow;
-      } on SocketException {
-        throw const _GroqFailure(
-          'No internet connection, so the built-in guidance was used.',
-          fatal: true,
-        );
-      } on TimeoutException {
-        throw const _GroqFailure(
-          'The advice service did not answer in time, so the built-in guidance was used.',
-          fatal: true,
-        );
-      } catch (e) {
-        debugPrint('[AiAdvisor] $model failed: $e');
-        lastReason = 'The advice service could not be reached, so the built-in guidance was used.';
-      }
-    }
-
-    throw _GroqFailure(lastReason);
-  }
-
   /// Built-in fallback, generated from the agronomic table in diseases.dart
   /// (see kActivesReview for where that table comes from and its review status).
-  String _buildOfflineAdvice(
-      int classId, double confidence, String? cropVariety, String language) {
+  String _buildOfflineAdvice(int classId, double confidence, String? cropVariety) {
     final disease = diseaseForClass(classId);
     final mode = adviceModeFor(classId: classId, confidence: confidence);
     final buf = StringBuffer();

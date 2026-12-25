@@ -19,7 +19,7 @@ void main() {
         classId: 1,
         confidence: 0.9,
         cropVariety: null,
-        apiKey: 'test-key',
+        baseUrl: 'https://server.test',
         language: 'Hausa',
       );
 
@@ -29,14 +29,14 @@ void main() {
 
     test('a model answer is in the language that was requested', () async {
       final client = MockClient((_) async => http.Response(
-            '{"choices":[{"message":{"content":"Yi amfani da triazole."}}]}',
+            '{"text":"Yi amfani da triazole.","model":"m"}',
             200,
           ));
       final advice = await AiAdvisor.withClient(client).getAdvice(
         classId: 1,
         confidence: 0.9,
         cropVariety: null,
-        apiKey: 'test-key',
+        baseUrl: 'https://server.test',
         language: 'Hausa',
       );
 
@@ -96,18 +96,16 @@ void main() {
     });
   });
 
-  group('the language picker tells the truth about the engine', () {
-    test('with a key, the YarnGPT voice is named', () {
-      expect(voiceEngineLabel(DisplayLanguage.english, hasYarnKey: true), 'YarnGPT · Jude');
-      expect(voiceEngineLabel(DisplayLanguage.hausa, hasYarnKey: true), 'YarnGPT · Zainab');
+  group('the language picker warns when a language may stay silent', () {
+    test('nothing to warn about with the server, or in English', () {
+      expect(voiceGap(DisplayLanguage.hausa, online: true), isNull);
+      expect(voiceGap(DisplayLanguage.english, online: false), isNull);
     });
 
-    test('without a key, English falls back to the device and others cannot speak', () {
-      expect(voiceEngineLabel(DisplayLanguage.english, hasYarnKey: false).toLowerCase(),
-          contains('device'));
-      final hausa = voiceEngineLabel(DisplayLanguage.hausa, hasYarnKey: false).toLowerCase();
-      expect(hausa, contains('key'));
-      expect(hausa, isNot(contains('.env')));
+    test('without the server the other languages are flagged, in plain words', () {
+      final hausa = voiceGap(DisplayLanguage.hausa, online: false)!;
+      expect(hausa, contains('Hausa'));
+      expect(hausa.toLowerCase(), isNot(anyOf(contains('.env'), contains('key'))));
     });
   });
 }

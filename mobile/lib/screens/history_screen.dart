@@ -1,15 +1,13 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import '../design_system/design_system.dart';
+import 'package:intl/intl.dart';
+import '../design_system/field_ui.dart';
 import '../models/scan_record.dart';
-import '../navigation/open_scan.dart';
 import '../providers/app_provider.dart';
-import '../services/database_service.dart';
-import '../services/path_resolver.dart';
-import '../utils/time_format.dart';
+import 'field_map.dart';
+import 'scan_row.dart';
 
+/// "My field": every check, as a list or on a map.
 class HistoryScreen extends ConsumerStatefulWidget {
   const HistoryScreen({super.key});
   @override
@@ -17,8 +15,8 @@ class HistoryScreen extends ConsumerStatefulWidget {
 }
 
 class _HistoryScreenState extends ConsumerState<HistoryScreen> {
-  String _filter = 'All';
-  static const _classes = ['All', 'NCLB', 'Rust', 'GLS', 'Healthy'];
+  bool _map = false;
+  LeafStatus? _filter;
 
   @override
   void initState() {
@@ -28,312 +26,233 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = UiColors.of(context);
     final scans = ref.watch(scanListProvider);
-    final filtered = _filter == 'All'
-        ? scans
-        : scans.where((s) => s.shortName.toLowerCase() == _filter.toLowerCase()).toList();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Scaffold(
-      backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surface,
-      appBar: AppBar(
-        title: Row(
+      backgroundColor: c.canvas,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            MaizeGuardLogo(size: 22, isDark: isDark),
-            const SizedBox(width: AppSpacing.sm),
-            const Text('Field Diagnostic Records'),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+              child: Text('My field', style: UiText.display.copyWith(color: c.text)),
+            ),
+            if (scans.isEmpty)
+              const Expanded(
+                  child:
+                      NoChecks(title: 'No checks yet', body: 'Every leaf you check is kept here.'))
+            else ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: _ListOrMap(map: _map, onChanged: (map) => setState(() => _map = map)),
+              ),
+              const SizedBox(height: 12),
+              Expanded(child: _map ? FieldMap(scans: scans) : _buildList(scans)),
+            ],
           ],
         ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(56),
-          child: Container(
-            height: 56,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 8),
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: _classes.length,
-              separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.xs),
-              itemBuilder: (context, i) {
-                final cls = _classes[i];
-                final isSelected = _filter == cls;
-                return ChoiceChip(
-                  label: Text(cls),
-                  selected: isSelected,
-                  selectedColor: isDark ? AppColors.forestDark : AppColors.primaryContainer,
-                  backgroundColor: isDark ? AppColors.charcoal900 : AppColors.charcoal100,
-                  labelStyle: AppTypography.bodySmall.copyWith(
-                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                    color: isSelected ? (isDark ? Colors.white : AppColors.primary) : (isDark ? AppColors.charcoal300 : AppColors.charcoal700),
-                  ),
-                  side: BorderSide(
-                    color: isSelected ? AppColors.emeraldBase : Colors.transparent,
-                  ),
-                  onSelected: (val) {
-                    if (val) setState(() => _filter = cls);
-                  },
-                );
-              },
-            ),
-          ),
-        ),
       ),
-      body: filtered.isEmpty
-          ? EmptyStateView(
-              illustration: const MaizeGuardLogo(size: 56),
-              title: _filter == 'All' ? 'No Scans Recorded' : 'No $_filter Records',
-              message: 'Your field diagnostics and leaf scans will appear chronologically here.',
-              actionLabel: 'Perform First Scan',
-              onAction: () => context.push('/camera'),
-            )
-          : ListView.builder(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, 90),
-              itemCount: filtered.length,
-              itemBuilder: (context, i) => _ScanCard(scan: filtered[i]),
-            ),
+    );
+  }
+
+  Widget _buildList(List<ScanRecord> scans) {
+    final c = UiColors.of(context);
+    final counts = {
+      for (final s in LeafStatus.values) s: scans.where((r) => r.status == s).length,
+    }..removeWhere((_, n) => n == 0);
+    // Deleting the last check of a kind also ends its filter.
+    final filter = counts.containsKey(_filter) ? _filter : null;
+
+    // Month titles and checks, in one lazy list.
+    final month = DateFormat('MMMM yyyy');
+    final items = <Object>[];
+    String? current;
+    for (final scan in scans.where((r) => filter == null || r.status == filter)) {
+      final title = month.format(scan.scannedAt.toLocal());
+      if (title != current) items.add(current = title);
+      items.add(scan);
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+      itemCount: items.length + 1,
+      itemBuilder: (context, i) {
+        if (i == 0) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _LastLeavesCard(scans: scans.take(6).toList()),
+              if (counts.length > 1) ...[
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _FilterChip(
+                      label: 'All ${scans.length}',
+                      selected: filter == null,
+                      onTap: () => setState(() => _filter = null),
+                    ),
+                    for (final MapEntry(key: status, value: n) in counts.entries)
+                      _FilterChip(
+                        label: '${status.word} $n',
+                        icon: status.icon,
+                        selected: filter == status,
+                        onTap: () => setState(() => _filter = status),
+                      ),
+                  ],
+                ),
+              ],
+            ],
+          );
+        }
+        final item = items[i - 1];
+        if (item is ScanRecord) return ScanRow(scan: item, showFeedback: true);
+        return Padding(
+          padding: const EdgeInsets.only(top: 20, bottom: 2),
+          child: Text(item as String, style: UiText.label.copyWith(color: c.textSecondary)),
+        );
+      },
     );
   }
 }
 
-class _ScanCard extends ConsumerWidget {
-  final ScanRecord scan;
-  const _ScanCard({required this.scan});
+class _LastLeavesCard extends StatelessWidget {
+  const _LastLeavesCard({required this.scans});
+  final List<ScanRecord> scans;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final absPath = PathResolver.resolve(scan.imagePath);
-    final hasImage = scan.imagePath.isNotEmpty && File(absPath).existsSync();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final badgeColor = switch (scan.classId) {
-      0 => AppColors.nclb,
-      1 => AppColors.rust,
-      2 => AppColors.gls,
-      3 => AppColors.healthy,
-      _ => AppColors.charcoal500,
+  Widget build(BuildContext context) {
+    final n = scans.length;
+    final (status, count) = worstOf(scans);
+    final what = switch (status) {
+      LeafStatus.sick => 'sick',
+      LeafStatus.unsure => 'not clear',
+      LeafStatus.healthy => 'healthy',
     };
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.md),
-      child: AppCard(
-        onTap: () => openScan(context, ref, scan.id!),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Top Header: Disease & Confidence
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (hasImage)
-                  ClipRRect(
-                    borderRadius: AppRadii.md,
-                    child: Image.file(
-                      File(absPath),
-                      width: 64,
-                      height: 64,
-                      fit: BoxFit.cover,
-                    ),
-                  )
-                else
-                  Container(
-                    width: 64,
-                    height: 64,
-                    decoration: BoxDecoration(
-                      color: badgeColor.withValues(alpha: 0.15),
-                      borderRadius: AppRadii.md,
-                    ),
-                    child: Icon(Icons.eco_outlined, color: badgeColor, size: 28),
+    return Block(
+      color: status.block,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            n == 1
+                ? 'Your last leaf was $what'
+                : '$count of your last $n ${count == 1 ? 'was' : 'were'} $what',
+            style: UiText.heading.copyWith(color: UiColors.ink),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              for (final scan in scans)
+                Flexible(
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: Sticker(scan.status.sticker, height: 50),
                   ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.icon,
+  });
+  final String label;
+  final String? icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = UiColors.of(context);
+    final fg = selected ? c.onAction : c.text;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? c.action : c.soft,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  SolarIcon(icon!, size: 20, color: fg),
+                  const SizedBox(width: 6),
+                ],
+                Text(label, style: UiText.label.copyWith(color: fg)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ListOrMap extends StatelessWidget {
+  const _ListOrMap({required this.map, required this.onChanged});
+  final bool map;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = UiColors.of(context);
+    return Container(
+      padding: const EdgeInsets.all(5),
+      decoration: BoxDecoration(color: c.soft, borderRadius: BorderRadius.circular(30)),
+      child: Row(
+        children: [
+          for (final (value, icon, label) in const [
+            (false, 'list-linear', 'List'),
+            (true, 'map-linear', 'Map'),
+          ])
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: map == value,
+                child: Material(
+                  color: map == value ? c.action : Colors.transparent,
+                  shape: const StadiumBorder(),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => onChanged(value),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Expanded(
-                            child: Text(
-                              scan.className,
-                              style: AppTypography.h3.copyWith(
-                                color: isDark ? Colors.white : AppColors.charcoal900,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: badgeColor.withValues(alpha: 0.15),
-                              borderRadius: AppRadii.sm,
-                              border: Border.all(color: badgeColor.withValues(alpha: 0.3)),
-                            ),
-                            child: Text(
-                              '${(scan.confidence * 100).toStringAsFixed(0)}%',
-                              style: AppTypography.caption.copyWith(
-                                fontWeight: FontWeight.w700,
-                                color: badgeColor,
-                              ),
-                            ),
+                          SolarIcon(icon, size: 22, color: map == value ? c.onAction : c.text),
+                          const SizedBox(width: 10),
+                          Text(
+                            label,
+                            style:
+                                UiText.strong.copyWith(color: map == value ? c.onAction : c.text),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        formatScanDateTime(scan.scannedAt),
-                        style: AppTypography.caption.copyWith(
-                          color: AppColors.charcoal400,
-                        ),
-                      ),
-                      if (scan.cropVariety != null && scan.cropVariety!.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            const Icon(Icons.grass_rounded, size: 13, color: AppColors.emeraldBase),
-                            const SizedBox(width: 4),
-                            Text(
-                              'Variety: ${scan.cropVariety}',
-                              style: AppTypography.caption.copyWith(
-                                color: AppColors.emeraldBase,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ],
+                    ),
                   ),
-                ),
-              ],
-            ),
-
-            if (scan.notes != null && scan.notes!.isNotEmpty) ...[
-              const SizedBox(height: AppSpacing.sm),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(AppSpacing.sm),
-                decoration: BoxDecoration(
-                  color: isDark ? AppColors.charcoal900 : AppColors.charcoal100,
-                  borderRadius: AppRadii.sm,
-                ),
-                child: Text(
-                  scan.notes!,
-                  style: AppTypography.bodySmall.copyWith(
-                    color: isDark ? AppColors.charcoal300 : AppColors.charcoal700,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-            ],
-
-            const Divider(height: AppSpacing.lg),
-
-            // Card Footer: Actions
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    if (scan.feedback != null)
-                      Icon(
-                        scan.feedback == 1
-                            ? Icons.check_circle_rounded
-                            : (scan.feedback == 0 ? Icons.cancel_rounded : Icons.help_rounded),
-                        size: 16,
-                        color: scan.feedback == 1
-                            ? AppColors.healthy
-                            : (scan.feedback == 0 ? AppColors.danger : AppColors.charcoal400),
-                      ),
-                    if (scan.feedback != null) const SizedBox(width: 4),
-                    if (scan.feedback != null)
-                      Text(
-                        scan.feedback == 1
-                            ? 'Verified'
-                            : (scan.feedback == 0 ? 'Refuted' : 'Uncertain'),
-                        style: AppTypography.caption.copyWith(
-                          color: AppColors.charcoal400,
-                        ),
-                      ),
-                  ],
-                ),
-                Row(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.edit_note_rounded, size: 20),
-                      color: AppColors.charcoal400,
-                      tooltip: 'Edit Field Notes',
-                      onPressed: () => _editNotes(context, ref),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.delete_outline_rounded, size: 20),
-                      color: AppColors.charcoal400,
-                      tooltip: 'Delete Record',
-                      onPressed: () => _confirmDelete(context, ref),
-                    ),
-                    const Icon(Icons.chevron_right_rounded, color: AppColors.charcoal400),
-                  ],
-                ),
-              ],
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _editNotes(BuildContext context, WidgetRef ref) async {
-    final ctrl = TextEditingController(text: scan.notes ?? '');
-    final saved = await showDialog<String>(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: const Text('Field Observations & Notes'),
-        content: TextField(
-          controller: ctrl,
-          maxLines: 4,
-          autofocus: true,
-          decoration: const InputDecoration(
-            hintText: 'Record field observations, chemical dosage, or weather…',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogCtx),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(dialogCtx, ctrl.text),
-            child: const Text('Save Notes'),
-          ),
         ],
       ),
     );
-    ctrl.dispose();
-    if (saved == null || scan.id == null) return;
-    await DatabaseService.instance.updateNotes(scan.id!, saved);
-    await ref.read(scanListProvider.notifier).load();
-  }
-
-  Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: const Text('Delete Diagnostic Record?'),
-        content: const Text('This will permanently delete this scan and its physical image reference.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogCtx, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogCtx, true),
-            child: const Text('Delete', style: TextStyle(color: AppColors.danger)),
-          ),
-        ],
-      ),
-    );
-    if (ok == true && scan.id != null) {
-      await ref.read(scanListProvider.notifier).delete(scan.id!);
-    }
   }
 }

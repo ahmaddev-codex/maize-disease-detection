@@ -38,6 +38,18 @@ jobs:
       # download step is needed here.
       - run: flutter test
 
+  server:
+    name: Server — node test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test
+        working-directory: server
+
   python:
     name: Python — pytest
     runs-on: ubuntu-latest

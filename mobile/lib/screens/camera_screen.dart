@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -17,18 +19,21 @@ import '../services/luma.dart';
 import '../services/scan_flow.dart';
 import '../services/yarn_tts_service.dart';
 
-/// Side of the on-screen alignment box, in logical pixels. The painter and the
-/// crop geometry must agree on it, so it lives in one place (T19).
+/// Largest side of the on-screen alignment box, in logical pixels. The painter
+/// and the crop geometry must agree on it, so it lives in one place (T19).
 const double kReticleSide = 280;
 
 class CameraScreen extends ConsumerStatefulWidget {
-  const CameraScreen({super.key});
+  const CameraScreen({super.key, this.openGallery = false});
+
+  /// Opens the phone's photos straight away.
+  final bool openGallery;
+
   @override
   ConsumerState<CameraScreen> createState() => _CameraScreenState();
 }
 
-class _CameraScreenState extends ConsumerState<CameraScreen>
-    with WidgetsBindingObserver {
+class _CameraScreenState extends ConsumerState<CameraScreen> with WidgetsBindingObserver {
   CameraController? _controller;
   List<CameraDescription> _cameras = [];
   bool _isCapturing = false;
@@ -37,11 +42,20 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
   String? _cameraError;
   bool _initializing = false;
 
+  /// Size of the rounded viewfinder, measured when it is laid out.
+  Size _viewfinder = Size.zero;
+
+  /// The box shrinks on a phone too small for it; the crop uses the same size.
+  double get _reticleSide => math.min(kReticleSide, _viewfinder.shortestSide - 32);
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _initCamera();
+    if (widget.openGallery) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _pickFromGallery());
+    }
   }
 
   /// takePicture always writes a JPEG file; the format group only decides what
@@ -50,8 +64,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
         description,
         ResolutionPreset.high,
         enableAudio: false,
-        imageFormatGroup:
-            Platform.isAndroid ? ImageFormatGroup.yuv420 : ImageFormatGroup.bgra8888,
+        imageFormatGroup: Platform.isAndroid ? ImageFormatGroup.yuv420 : ImageFormatGroup.bgra8888,
       );
 
   /// Stops the stream, then hands the camera back to the OS.
@@ -70,7 +83,9 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
     try {
       _cameras = await availableCameras();
       if (_cameras.isEmpty) {
-        if (mounted) setState(() => _cameraError = 'No camera found on this device.');
+        if (mounted) {
+          setState(() => _cameraError = 'This phone has no camera. Choose a photo instead.');
+        }
         return;
       }
       final controller = _newController(_cameras.first);
@@ -87,7 +102,9 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
       _startBrightnessStream();
     } catch (e) {
       debugPrint('[Camera] unavailable: $e');
-      if (mounted) setState(() => _cameraError = 'Camera unavailable. Use Gallery to pick a photo.');
+      if (mounted) {
+        setState(() => _cameraError = 'The camera did not open. Choose a photo instead.');
+      }
     } finally {
       _initializing = false;
     }
@@ -172,17 +189,49 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
       final file = await _controller!.takePicture();
       await _classify(file.path, fromCamera: true);
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Camera capture error: $e')),
-        );
-      }
+      debugPrint('[Camera] capture failed: $e');
+      _showError('The photo did not work. Try again.');
     } finally {
       if (mounted) {
         setState(() => _isCapturing = false);
         _startBrightnessStream();
       }
     }
+  }
+
+  void _showError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _flip() async {
+    final previous = _controller;
+    if (previous == null) return;
+    final next = _cameras.firstWhere(
+      (c) => c.lensDirection != previous.description.lensDirection,
+      orElse: () => _cameras.first,
+    );
+    setState(() {
+      _controller = null;
+      _isFlashOn = false; // the new camera starts with its light off
+    });
+    await _releaseController(previous);
+    final replacement = _newController(next);
+    try {
+      await replacement.initialize();
+    } catch (e) {
+      debugPrint('[Camera] flip failed: $e');
+      if (mounted) {
+        setState(() => _cameraError = 'The camera did not open. Choose a photo instead.');
+      }
+      return;
+    }
+    if (!mounted) {
+      await _releaseController(replacement);
+      return;
+    }
+    setState(() => _controller = replacement);
+    _startBrightnessStream();
   }
 
   Future<void> _pickFromGallery() async {
@@ -205,8 +254,9 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
 
   Future<void> _classify(String tempPath, {bool fromCamera = false}) async {
     if (!mounted) return;
-    // Read before any await: the crop needs the preview area off the screen.
-    final previewArea = MediaQuery.of(context).size;
+    // Read before any await: the crop needs what is on the screen now.
+    final previewArea = _viewfinder;
+    final reticleSide = _reticleSide;
     // Stop any audio from a previous scan result to prevent stale playback
     YarnTtsService.instance.stop();
     final overlay = _showProcessing();
@@ -214,10 +264,10 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
     String? persistedPath;
 
     try {
-      final path   = await _persistImage(tempPath);
+      final path = await _persistImage(tempPath);
       persistedPath = path;
       if (fromCamera && ref.read(cropToReticleProvider)) {
-        await _cropToReticle(path, previewArea);
+        await _cropToReticle(path, previewArea, reticleSide);
       }
       final result = await ref.read(classifierServiceProvider).classify(path);
 
@@ -237,11 +287,8 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
       if (persistedPath != null) {
         await ref.read(scanStorageProvider).deleteImage(persistedPath);
       }
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Diagnosis failed: $e')),
-        );
-      }
+      debugPrint('[Camera] diagnosis failed: $e');
+      _showError('The app could not check this photo. Try another one.');
     } finally {
       overlay.remove();
       if (mounted && scanId != null) {
@@ -256,7 +303,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
 
   /// Keeps only what the box framed. A failure leaves the full capture in
   /// place: a whole-frame diagnosis beats no diagnosis.
-  Future<void> _cropToReticle(String path, Size previewArea) async {
+  Future<void> _cropToReticle(String path, Size previewArea, double reticleSide) async {
     try {
       final file = File(path);
       final bytes = await file.readAsBytes();
@@ -266,7 +313,8 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
         () => cropJpegToReticle(
           bytes,
           previewArea: Size(width, height),
-          reticleSide: kReticleSide,
+          reticleSide: reticleSide,
+          fit: BoxFit.cover, // as the viewfinder shows it
         ),
       );
       if (cropped != null) await file.writeAsBytes(cropped, flush: true);
@@ -292,381 +340,281 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
 
   @override
   Widget build(BuildContext context) {
-    final isInit = _controller?.value.isInitialized ?? false;
-    final topPadding = MediaQuery.of(context).padding.top;
-    final pendingSeedLabel = ref.watch(pendingOcrProvider);
-
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          // Camera Preview
-          if (isInit)
-            Center(child: CameraPreview(_controller!))
-          else if (_cameraError != null)
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.xl),
-                child: Text(
-                  _cameraError!,
-                  textAlign: TextAlign.center,
-                  style: AppTypography.bodyMedium.copyWith(color: Colors.white70),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: UiColors.ink,
+        body: SafeArea(
+          child: Column(
+            children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(28),
+                    child: LayoutBuilder(builder: (context, constraints) {
+                      _viewfinder = constraints.biggest;
+                      return _buildViewfinder();
+                    }),
+                  ),
                 ),
               ),
-            )
-          else
-            const Center(
-              child: CircularProgressIndicator(color: AppColors.emeraldBase),
-            ),
-
-          // High-precision Leaf Reticle
-          if (isInit)
-            Center(
-              child: CustomPaint(
-                size: const Size.square(kReticleSide),
-                painter: _ReticlePainter(),
-              ),
-            ),
-
-          // Top Action Header
-          Positioned(
-            top: topPadding + AppSpacing.sm,
-            left: AppSpacing.md,
-            right: AppSpacing.md,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                _GlassIconButton(
-                  icon: Icons.arrow_back_rounded,
-                  onPressed: () => context.pop(),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: AppSpacing.xs,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.55),
-                    borderRadius: AppRadii.full,
-                    border: Border.all(color: Colors.white12),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const MaizeGuardLogo(size: 16, isDark: true),
-                      const SizedBox(width: AppSpacing.xs + 2),
-                      Text(
-                        'ALIGN LEAF IN BOX',
-                        style: AppTypography.caption.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.8,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                _GlassIconButton(
-                  icon: _isFlashOn ? Icons.flash_on_rounded : Icons.flash_off_rounded,
-                  color: _isFlashOn ? AppColors.warning : Colors.white,
-                  onPressed: _toggleFlash,
-                ),
-              ],
-            ),
-          ),
-
-          // Seed label that will be attached to the next scan (T23)
-          if (pendingSeedLabel != null)
-            Positioned(
-              top: topPadding + 64,
-              left: AppSpacing.lg,
-              right: AppSpacing.lg,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.xs,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.forestDark.withValues(alpha: 0.92),
-                  borderRadius: AppRadii.md,
-                  border: Border.all(color: AppColors.emeraldBase.withValues(alpha: 0.5)),
-                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
                 child: Row(
                   children: [
-                    const Icon(Icons.qr_code_rounded, size: 16, color: AppColors.emeraldBase),
-                    const SizedBox(width: AppSpacing.xs),
                     Expanded(
-                      child: Text(
-                        'Seed label linked: ${pendingSeedLabel.cropVariety ?? pendingSeedLabel.batchNumber ?? 'details only'}',
-                        style: AppTypography.caption.copyWith(color: Colors.white),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      child: _DockButton(
+                        icon: 'gallery-linear',
+                        label: 'Photos',
+                        onPressed: _pickFromGallery,
                       ),
                     ),
-                    TextButton(
-                      key: const Key('camera-clear-seed-label'),
-                      onPressed: () => ref.read(pendingOcrProvider.notifier).state = null,
-                      child: const Text('Clear'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-          // Dynamic Ambient Guidance Banner
-          if (_brightnessHint != null)
-            Positioned(
-              top: topPadding + (pendingSeedLabel != null ? 118 : 64),
-              left: AppSpacing.lg,
-              right: AppSpacing.lg,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.sm,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.charcoal900.withValues(alpha: 0.92),
-                  borderRadius: AppRadii.md,
-                  border: Border.all(
-                    color: Colors.white24,
-                    width: 1,
-                  ),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x66000000),
-                      blurRadius: 10,
-                      offset: Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.lightbulb_outline_rounded,
-                      color: AppColors.warning,
-                      size: 18,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
+                    _Shutter(busy: _isCapturing, onPressed: _capture),
                     Expanded(
-                      child: Text(
-                        _brightnessHint!,
-                        style: AppTypography.caption.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-          // Grounded Control Dock
-          Positioned(
-            bottom: AppSpacing.xl,
-            left: 0,
-            right: 0,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                // Gallery import
-                _DockButton(
-                  icon: Icons.photo_library_outlined,
-                  label: 'Gallery',
-                  onTap: _pickFromGallery,
-                ),
-
-                // Main capture trigger (Clean Pro Shutter Button)
-                GestureDetector(
-                  onTap: _capture,
-                  child: Container(
-                    width: 78,
-                    height: 78,
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: Colors.white,
-                        width: 3.5,
-                      ),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x44000000),
-                          blurRadius: 12,
-                          offset: Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: _isCapturing ? AppColors.emeraldDark : Colors.white,
-                      ),
-                      child: _isCapturing
-                          ? const Center(
-                              child: SizedBox(
-                                width: 26,
-                                height: 26,
-                                child: CircularProgressIndicator(
-                                  color: Colors.white,
-                                  strokeWidth: 2.5,
-                                ),
-                              ),
+                      child: _cameras.length > 1
+                          ? _DockButton(
+                              icon: 'camera-rotate-linear',
+                              label: 'Flip',
+                              onPressed: _flip,
                             )
-                          : const Center(
-                              child: MaizeGuardLogo(
-                                size: 34,
-                                isDark: false,
-                              ),
-                            ),
+                          : const SizedBox.shrink(),
                     ),
-                  ),
+                  ],
                 ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
-                // Flip camera
-                _DockButton(
-                  icon: Icons.flip_camera_ios_outlined,
-                  label: 'Flip',
-                  onTap: _cameras.length > 1
-                      ? () async {
-                          final previous = _controller;
-                          if (previous == null) return;
-                          final next = _cameras.firstWhere(
-                            (c) => c.lensDirection != previous.description.lensDirection,
-                            orElse: () => _cameras.first,
-                          );
-                          setState(() => _controller = null);
-                          await _releaseController(previous);
-                          final replacement = _newController(next);
-                          await replacement.initialize();
-                          if (!mounted) {
-                            await _releaseController(replacement);
-                            return;
-                          }
-                          setState(() => _controller = replacement);
-                          _startBrightnessStream();
-                        }
-                      : null,
-                ),
-              ],
+  Widget _buildViewfinder() {
+    final controller = _controller;
+    final isInit = controller?.value.isInitialized ?? false;
+    final seedLabel = ref.watch(pendingOcrProvider);
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const ColoredBox(color: Color(0xFF20221D)),
+        if (isInit)
+          FittedBox(
+            fit: BoxFit.cover,
+            // The sensor reports a landscape size; the app is locked to portrait.
+            child: SizedBox(
+              width: controller!.value.previewSize!.height,
+              height: controller.value.previewSize!.width,
+              child: CameraPreview(controller),
+            ),
+          )
+        else
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.all(32),
+              child: _cameraError == null
+                  ? const CircularProgressIndicator(color: UiColors.brand)
+                  : Text(
+                      _cameraError!,
+                      textAlign: TextAlign.center,
+                      style: UiText.body.copyWith(color: Colors.white),
+                    ),
             ),
           ),
-        ],
-      ),
+        if (isInit)
+          Center(
+            child: CustomPaint(
+              size: Size.square(_reticleSide),
+              painter: _ReticlePainter(),
+            ),
+          ),
+        Positioned(
+          top: 14,
+          left: 14,
+          right: 14,
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  RoundButton(
+                    icon: 'close-linear',
+                    label: 'Close camera',
+                    onPressed: () => context.pop(),
+                  ),
+                  RoundButton(
+                    icon: _isFlashOn ? 'bolt-bold' : 'bolt-linear',
+                    label: _isFlashOn ? 'Turn light off' : 'Turn light on',
+                    onPressed: isInit ? _toggleFlash : null,
+                  ),
+                ],
+              ),
+              // Seed label that will be attached to the next scan (T23)
+              if (seedLabel != null) ...[
+                const SizedBox(height: 8),
+                _SeedLabelNote(
+                  name: seedLabel.cropVariety ?? seedLabel.batchNumber ?? 'details only',
+                  onClear: () => ref.read(pendingOcrProvider.notifier).state = null,
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (isInit)
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: 24,
+            child: Center(
+              child: _Tip(
+                icon: _brightnessHint == null ? 'leaf-linear' : 'sun-2-linear',
+                text: _brightnessHint ?? 'Fill the box with one leaf',
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
 
-class _GlassIconButton extends StatelessWidget {
-  final IconData icon;
-  final VoidCallback? onPressed;
-  final Color color;
-
-  const _GlassIconButton({
-    required this.icon,
-    this.onPressed,
-    this.color = Colors.white,
-  });
+class _Tip extends StatelessWidget {
+  const _Tip({required this.icon, required this.text});
+  final String icon;
+  final String text;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.55),
-        shape: BoxShape.circle,
-        border: Border.all(color: Colors.white12),
-      ),
-      child: IconButton(
-        icon: Icon(icon, color: color, size: 20),
-        onPressed: onPressed,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Semantics(
+        liveRegion: true,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: UiColors.brand,
+            borderRadius: BorderRadius.circular(28),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SolarIcon(icon, size: 22, color: UiColors.ink),
+              const SizedBox(width: 8),
+              Flexible(child: Text(text, style: UiText.strong.copyWith(color: UiColors.ink))),
+            ],
+          ),
+        ),
+      );
+}
+
+class _SeedLabelNote extends StatelessWidget {
+  const _SeedLabelNote({required this.name, required this.onClear});
+  final String name;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.only(left: 18, right: 6),
+        decoration: BoxDecoration(
+          color: UiColors.seed,
+          borderRadius: BorderRadius.circular(28),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Seed: $name',
+                style: UiText.strong.copyWith(color: UiColors.ink),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            TextButton(
+              key: const Key('camera-clear-seed-label'),
+              style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
+              onPressed: onClear,
+              child: Text('Clear', style: UiText.label.copyWith(color: UiColors.ink)),
+            ),
+          ],
+        ),
+      );
+}
+
+class _Shutter extends StatelessWidget {
+  const _Shutter({required this.busy, required this.onPressed});
+  final bool busy;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: 'Take photo',
+        child: Container(
+          width: 96,
+          height: 96,
+          padding: const EdgeInsets.all(7),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white, width: 5),
+          ),
+          child: Material(
+            color: UiColors.brand,
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: busy ? null : onPressed,
+              child: busy
+                  ? const Padding(
+                      padding: EdgeInsets.all(20),
+                      child: CircularProgressIndicator(color: UiColors.ink),
+                    )
+                  : null,
+            ),
+          ),
+        ),
+      );
 }
 
 class _DockButton extends StatelessWidget {
-  final IconData icon;
+  const _DockButton({required this.icon, required this.label, required this.onPressed});
+  final String icon;
   final String label;
-  final VoidCallback? onTap;
-
-  const _DockButton({
-    required this.icon,
-    required this.label,
-    this.onTap,
-  });
+  final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Column(
+  Widget build(BuildContext context) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.55),
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white12),
-            ),
-            child: Icon(icon, color: Colors.white, size: 22),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            label,
-            style: AppTypography.caption.copyWith(
-              color: Colors.white70,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
+          RoundButton(icon: icon, label: label, size: 56, onPressed: onPressed),
+          const SizedBox(height: 6),
+          ExcludeSemantics(
+            child: Text(label, style: UiText.label.copyWith(color: Colors.white)),
           ),
         ],
-      ),
-    );
-  }
+      );
 }
 
+/// Four rounded corner brackets.
 class _ReticlePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
       ..color = Colors.white
-      ..strokeWidth = 2.5
+      ..strokeWidth = 6
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
-
-    const cornerLength = 32.0;
-    final r = Rect.fromLTWH(0, 0, size.width, size.height);
-
-    // 4 Corner Brackets
-    // Top-Left
-    canvas.drawLine(Offset(r.left, r.top), Offset(r.left + cornerLength, r.top), paint);
-    canvas.drawLine(Offset(r.left, r.top), Offset(r.left, r.top + cornerLength), paint);
-
-    // Top-Right
-    canvas.drawLine(Offset(r.right, r.top), Offset(r.right - cornerLength, r.top), paint);
-    canvas.drawLine(Offset(r.right, r.top), Offset(r.right, r.top + cornerLength), paint);
-
-    // Bottom-Left
-    canvas.drawLine(Offset(r.left, r.bottom), Offset(r.left + cornerLength, r.bottom), paint);
-    canvas.drawLine(Offset(r.left, r.bottom), Offset(r.left, r.bottom - cornerLength), paint);
-
-    // Bottom-Right
-    canvas.drawLine(Offset(r.right, r.bottom), Offset(r.right - cornerLength, r.bottom), paint);
-    canvas.drawLine(Offset(r.right, r.bottom), Offset(r.right, r.bottom - cornerLength), paint);
-
-    // Subtle crosshair center mark
-    final centerPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.3)
-      ..strokeWidth = 1
-      ..style = PaintingStyle.stroke;
-
-    final cx = size.width / 2;
-    final cy = size.height / 2;
-    canvas.drawLine(Offset(cx - 8, cy), Offset(cx + 8, cy), centerPaint);
-    canvas.drawLine(Offset(cx, cy - 8), Offset(cx, cy + 8), centerPaint);
+    const radius = 28.0;
+    const arm = 56.0;
+    final corner = Path()
+      ..moveTo(0, arm)
+      ..lineTo(0, radius)
+      ..arcToPoint(const Offset(radius, 0), radius: const Radius.circular(radius))
+      ..lineTo(arm, 0);
+    for (final (x, y) in const [(1.0, 1.0), (-1.0, 1.0), (1.0, -1.0), (-1.0, -1.0)]) {
+      canvas
+        ..save()
+        ..translate(x < 0 ? size.width : 0, y < 0 ? size.height : 0)
+        ..scale(x, y)
+        ..drawPath(corner, paint)
+        ..restore();
+    }
   }
 
   @override
@@ -677,53 +625,23 @@ class _ProcessingOverlay extends StatelessWidget {
   const _ProcessingOverlay();
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: Colors.black.withValues(alpha: 0.72),
-      child: Center(
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.xl,
-            vertical: AppSpacing.lg,
-          ),
-          decoration: BoxDecoration(
-            color: AppColors.charcoal900,
-            borderRadius: AppRadii.lg,
-            border: Border.all(color: Colors.white12),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x88000000),
-                blurRadius: 24,
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(
-                width: 38,
-                height: 38,
-                child: CircularProgressIndicator(
-                  color: AppColors.emeraldBase,
-                  strokeWidth: 3,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                'Analyzing Leaf Sample…',
-                style: AppTypography.h3.copyWith(color: Colors.white),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                'Running local Edge Neural Model',
-                style: AppTypography.bodySmall.copyWith(
-                  color: AppColors.charcoal400,
-                ),
-              ),
-            ],
+  Widget build(BuildContext context) => Material(
+        color: UiColors.brand,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Sticker('cob', height: 180),
+                const SizedBox(height: 28),
+                Text('Checking your leaf',
+                    textAlign: TextAlign.center, style: UiText.title.copyWith(color: UiColors.ink)),
+                const SizedBox(height: 28),
+                const CircularProgressIndicator(color: UiColors.ink),
+              ],
+            ),
           ),
         ),
-      ),
-    );
-  }
+      );
 }

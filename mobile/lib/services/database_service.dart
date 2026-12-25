@@ -1,9 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
-import '../models/farm_stats.dart';
 import '../models/scan_record.dart';
-import '../utils/time_format.dart';
 
 class DatabaseService {
   static final DatabaseService instance = DatabaseService._();
@@ -176,44 +174,8 @@ class DatabaseService {
     );
   }
 
-  /// Scan counts per class over the last [days]. Grouped by class_id: grouping
-  /// by class_name made the dashboard read 0 for every disease (T16).
-  Future<FarmStats> farmStats({int days = 30}) async {
-    final since = DateTime.now().toUtc().subtract(Duration(days: days)).toIso8601String();
-    final rows = await _database.rawQuery('''
-      SELECT class_id, COUNT(*) as cnt
-      FROM scan_records
-      WHERE scanned_at >= ?
-      GROUP BY class_id
-    ''', [since]);
-    return FarmStats(
-      days: days,
-      countsByClass: {for (final r in rows) r['class_id'] as int: r['cnt'] as int},
-    );
-  }
-
   Future<void> clearAll() async {
     await _database.delete('scan_records');
-  }
-
-  // Scan count per *local* day for the last [days] days (for the bar chart).
-  // Timestamps are stored in UTC, so a 00:30 scan in Lagos belongs to that day
-  // locally, not the day before (T16/T17).
-  Future<Map<String, int>> getDailyScans({int days = 7}) async {
-    final since = DateTime.now().toUtc().subtract(Duration(days: days)).toIso8601String();
-    final rows = await _database.query(
-      'scan_records',
-      columns: ['scanned_at'],
-      where: 'scanned_at >= ?',
-      whereArgs: [since],
-    );
-
-    final counts = <String, int>{};
-    for (final row in rows) {
-      final key = localDayKey(DateTime.parse(row['scanned_at'] as String));
-      counts[key] = (counts[key] ?? 0) + 1;
-    }
-    return counts;
   }
 
   // Returns health rate change: positive = improving, negative = worsening.

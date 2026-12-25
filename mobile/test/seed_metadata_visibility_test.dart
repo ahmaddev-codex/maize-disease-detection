@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maizeguard/models/scan_record.dart';
 import 'package:maizeguard/providers/app_provider.dart';
@@ -37,7 +36,6 @@ Future<void> _settle(WidgetTester tester) async {
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    FlutterSecureStorage.setMockInitialValues({});
   });
 
   testWidgets('the result shows the seed label saved with the scan', (tester) async {

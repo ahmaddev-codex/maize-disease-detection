@@ -37,7 +37,7 @@ Maize (*Zea mays*) is a staple crop across sub-Saharan Africa. Disease outbreaks
 - **Seed label OCR** — reads crop variety, batch number, and planting date from seed bags via ML Kit
 - **AI agronomic advice** — built-in rules on the device, plus an optional Groq advisory when a key and a connection are present; the result always says which one answered
 - **GPS-tagged scan history** — filterable, with per-scan notes and an OpenStreetMap farm map
-- **Dashboard analytics** — farm health score, 7-day trend, disease breakdown charts
+- **Analytics** — last 4 weeks: sick leaves, leaves checked each week, what was found
 - **UAV live heatmap** — Flask + Socket.IO dashboard with real-time Leaflet.js disease map
 
 ---
@@ -49,18 +49,18 @@ Maize (*Zea mays*) is a staple crop across sub-Saharan Africa. Disease outbreaks
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │  PRESENTATION — Flutter (Android + iOS)                      │
-│  Home · Camera · Result · OCR · Dashboard                    │
-│  History · Map · Settings · AI Advice (bottom sheet)         │
+│  Home · Camera · Result · Compare · OCR                      │
+│  My field (list and map) · Analytics · Settings              │
 ├──────────────────────────────────────────────────────────────┤
 │  BUSINESS LOGIC — Dart Services                              │
 │  ClassifierService · OcrService · RecommendationEngine       │
 │  AiAdvisor · LocationService · DatabaseService               │
 ├──────────────────────────────────────────────────────────────┤
 │  DATA — Local Persistence                                    │
-│  sqflite (scan history) · FlutterSecureStorage · SharedPrefs │
+│  sqflite (scan history) · SharedPrefs                        │
 ├──────────────────────────────────────────────────────────────┤
 │  ML CORE — Bundled TFLite Models                             │
-│  EfficientNetB3 INT8 (~13 MB) · FP16 fallback (~23 MB)       │
+│  EfficientNetB3 FP16 (23.4 MB) · INT8 fallback (13.5 MB)     │
 └──────────────────────────────────────────────────────────────┘
 ```
 
@@ -135,9 +135,11 @@ maize-disease-detection/
 │   ├── android/                   ← Android native project
 │   ├── ios/                       ← iOS Xcode project
 │   ├── pubspec.yaml               ← Flutter dependencies
-│   ├── .env.json                  ← API keys (not committed)
+│   ├── .env.json                  ← Server address (not committed)
 │   ├── .env.json.example          ← Template
 │   └── setup.sh                   ← One-shot setup (copies models, pod install)
+│
+├── server/                        ← Cloudflare Worker: holds the Groq and YarnGPT keys
 │
 ├── src/                           ← Python ML pipeline
 │   ├── common/                    ← Class names · post-processing · variety list (single sources)
@@ -200,17 +202,12 @@ maize-disease-detection/
 bash mobile/setup.sh --android
 ```
 
-**2. Configure environment** — copy the example and add your keys (optional for debug):
+**2. Configure environment** — optional: the app already uses the live server. Copy the example only to use another server, or set the address to `""` for the built-in advice and the phone's voice. To run your own server, see `server/README.md`:
 
 ```bash
 cp mobile/.env.json.example mobile/.env.json
 # Edit .env.json:
-# GROQ_API_KEY     → optional, for generated agronomic advice (development builds)
-# YARNGPT_API_KEY  → optional, for Yoruba/Igbo/Hausa speech
-#
-# Release builds ship with no keys: the farmer enters their own in Settings,
-# where they are stored in the platform keystore (ADR-003). A key removed
-# there stays removed.
+# API_BASE_URL → address of the MaizeGuard server
 ```
 
 **3. Run:**
@@ -514,10 +511,10 @@ All inference runs on-device — no internet required for core features.
 | **Result** | After scan | Disease class, confidence bars, symptoms, treatments, prevention |
 | **AI Advice** | Advice card on Result | Built-in agronomic rules, or a Groq advisory when a key and a connection are present — the card names which |
 | **OCR** | "Scan Seed Label" on Home | Extracts crop variety, batch number, planting date from seed bag |
-| **Map** | Map icon on Home app bar | OpenStreetMap with GPS-tagged disease pins |
-| **Dashboard** | Stats tab | Farm health score, 7-day bar chart, disease breakdown |
+| **Map** | My field, Map | OpenStreetMap with GPS-tagged disease pins |
+| **Analytics** | Analytics tab | Last 4 weeks: sick leaves, leaves checked each week, what was found |
 | **History** | History tab | All scans with filter chips, long-press to add notes or delete |
-| **Settings** | Settings tab | Theme, Groq and YarnGPT keys, language, experimental crop-to-box toggle, purge local data |
+| **Settings** | Settings tab | Theme, language, experimental crop-to-box toggle, purge local data |
 
 ### Key Flutter Packages
 
@@ -531,9 +528,7 @@ All inference runs on-device — no internet required for core features.
 | Database | `sqflite` |
 | State management | `flutter_riverpod` |
 | Navigation | `go_router` |
-| Charts | `fl_chart` |
-| Secure storage | `flutter_secure_storage` |
-| AI networking | `http` (Groq chat completions, YarnGPT speech) |
+| Networking | `http` (MaizeGuard server: advice and speech) |
 | Fonts | `google_fonts` (DM Sans) |
 
 ### Useful Flutter Commands (run from `mobile/`)
@@ -579,7 +574,7 @@ All inference runs on-device — no internet required for core features.
 
 | Component | Status | Notes |
 |---|---|---|
-| Phase 1 — CNN | ✅ Complete | EfficientNetB3 reached 97.93% test accuracy (97.61% FP16 / 95.06% INT8) |
+| Phase 1 — CNN | ✅ Complete | EfficientNetB3 reached 97.93% test accuracy (97.77% FP16 / 96.34% INT8) |
 | Phase 2 — OCR | ✅ Complete | Tesseract + fuzzy matching |
 | Phase 3 — Fusion | 🟡 In progress | Full training needed |
 | Phase 4 — TFLite Export | ✅ Complete | INT8 + FP16 models |

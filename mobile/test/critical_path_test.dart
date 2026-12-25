@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:maizeguard/models/scan_record.dart';
@@ -42,7 +41,6 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    FlutterSecureStorage.setMockInitialValues({});
     tmp = await Directory.systemTemp.createTemp('critical_path');
     scansDir = await Directory('${tmp.path}/scans').create(recursive: true);
 

@@ -1,8 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config/app_env.dart';
-import '../models/farm_stats.dart';
 import '../models/scan_record.dart';
 import '../services/database_service.dart';
 import '../services/scan_storage.dart';
@@ -98,20 +96,21 @@ final pendingOcrProvider = StateProvider<OcrFields?>((ref) => null);
 // ── Crop to the on-screen box (experimental, T19) ─────────────────────────────
 // Off until field photos show it helps: a tight crop can cut off the lesion
 // that a reticle-shy farmer framed loosely.
-final cropToReticleProvider = StateNotifierProvider<CropToReticleNotifier, bool>(
-  (ref) => CropToReticleNotifier(),
+final cropToReticleProvider = StateNotifierProvider<BoolSetting, bool>(
+  (ref) => BoolSetting('crop_to_reticle'),
 );
 
-class CropToReticleNotifier extends StateNotifier<bool> {
-  CropToReticleNotifier() : super(false) {
+/// An on/off setting kept on the phone.
+class BoolSetting extends StateNotifier<bool> {
+  BoolSetting(this._key, {bool initial = false}) : super(initial) {
     _load();
   }
 
-  static const _key = 'crop_to_reticle';
+  final String _key;
 
   Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
-    state = prefs.getBool(_key) ?? false;
+    final saved = (await SharedPreferences.getInstance()).getBool(_key);
+    if (saved != null && mounted) state = saved;
   }
 
   Future<void> toggle() async {
@@ -121,120 +120,22 @@ class CropToReticleNotifier extends StateNotifier<bool> {
   }
 }
 
+// ── Read results aloud as soon as they open ───────────────────────────────────
+final readAloudProvider = StateNotifierProvider<BoolSetting, bool>(
+  (ref) => BoolSetting('read_aloud', initial: true),
+);
+
 // ── Theme ──────────────────────────────────────────────────────────────────────
-final isDarkModeProvider = StateNotifierProvider<DarkModeNotifier, bool>(
-  (ref) => DarkModeNotifier(),
+final isDarkModeProvider = StateNotifierProvider<BoolSetting, bool>(
+  (ref) => BoolSetting('dark_mode'),
 );
 
-class DarkModeNotifier extends StateNotifier<bool> {
-  DarkModeNotifier() : super(true) {
-    _load();
-  }
-
-  Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
-    state = prefs.getBool('dark_mode') ?? true;
-  }
-
-  Future<void> toggle() async {
-    state = !state;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('dark_mode', state);
-  }
-}
-
-// ── Groq API key (Primary & exclusive AI provider) ──────────────────────────────
-final groqKeyProvider = StateNotifierProvider<GroqKeyNotifier, String?>(
-  (ref) => GroqKeyNotifier(),
-);
-
-class GroqKeyNotifier extends StateNotifier<String?> {
-  GroqKeyNotifier({String? envKey}) : _envKey = envKey ?? AppEnv.groqApiKey, super(null) {
-    _load();
-  }
-
-  /// The build-time key, if the app was built with one. Injectable so the
-  /// seed-once behaviour can be tested (T28).
-  final String _envKey;
-
-  static const _storage = FlutterSecureStorage();
-  static const _key     = 'groq_api_key';
-  static const _seededFlag = 'groq_api_key_seeded';
-
-  Future<void> _load() async {
-    final saved = await _storage.read(key: _key);
-    if (saved != null && saved.trim().isNotEmpty) {
-      state = saved.trim();
-      return;
-    }
-    if (_envKey.isEmpty) return;
-
-    // Seeded once only: a farmer who removes the key must not find it back
-    // after the next launch (T28).
-    final prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool(_seededFlag) ?? false) return;
-    await prefs.setBool(_seededFlag, true);
-    state = _envKey;
-    await _storage.write(key: _key, value: _envKey);
-  }
-
-  Future<void> save(String key) async {
-    await _storage.write(key: _key, value: key.trim());
-    state = key.trim();
-  }
-
-  Future<void> clear() async {
-    await _storage.delete(key: _key);
-    state = null;
-  }
-}
-
-// ── YarnGPT API key (Nigerian local voice TTS) ──────────────────────────────────
-final yarnGptKeyProvider = StateNotifierProvider<YarnGptKeyNotifier, String?>(
-  (ref) => YarnGptKeyNotifier(),
-);
-
-class YarnGptKeyNotifier extends StateNotifier<String?> {
-  YarnGptKeyNotifier({String? envKey}) : _envKey = envKey ?? AppEnv.yarnGptApiKey, super(null) {
-    _load();
-  }
-
-  /// The build-time key, if the app was built with one. Injectable so the
-  /// seed-once behaviour can be tested (T28).
-  final String _envKey;
-
-  static const _storage = FlutterSecureStorage();
-  static const _key     = 'yarngpt_api_key';
-  static const _seededFlag = 'yarngpt_api_key_seeded';
-
-  Future<void> _load() async {
-    final saved = await _storage.read(key: _key);
-    if (saved != null && saved.trim().isNotEmpty) {
-      state = saved.trim();
-      return;
-    }
-    if (_envKey.isEmpty) return;
-
-    // Seeded once only: a farmer who removes the key must not find it back
-    // after the next launch (T28).
-    final prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool(_seededFlag) ?? false) return;
-    await prefs.setBool(_seededFlag, true);
-    state = _envKey;
-    await _storage.write(key: _key, value: _envKey);
-  }
-
-  Future<void> save(String key) async {
-    await _storage.write(key: _key, value: key.trim());
-    state = key.trim();
-  }
-
-  Future<void> clear() async {
-    await _storage.delete(key: _key);
-    state = null;
-  }
-}
-
+// ── Online advice and voice ───────────────────────────────────────────────────
+/// Address of the MaizeGuard server, or null when this build has none.
+final apiBaseUrlProvider = Provider<String?>((ref) {
+  final url = AppEnv.apiBaseUrl.trim();
+  return url.isNotEmpty ? url : null;
+});
 
 // ── Display language ───────────────────────────────────────────────────────────
 enum DisplayLanguage { english, yoruba, igbo, hausa }
@@ -246,6 +147,10 @@ extension DisplayLanguageX on DisplayLanguage {
     DisplayLanguage.igbo    => 'Igbo',
     DisplayLanguage.hausa   => 'Hausa',
   };
+
+  /// As its speakers write it; [label] is what the online services expect.
+  String get nativeName => this == DisplayLanguage.yoruba ? 'Yorùbá' : label;
+
   bool get isEnglish => this == DisplayLanguage.english;
 
   // YarnGPT voice per language (Yoruba/Igbo/Hausa names chosen to match
@@ -273,6 +178,10 @@ final displayLanguageProvider =
   (ref) => DisplayLanguageNotifier(),
 );
 
+/// False until a language was picked, so the first start can ask for one.
+Future<bool> hasChosenLanguage() async =>
+    (await SharedPreferences.getInstance()).containsKey(DisplayLanguageNotifier._key);
+
 class DisplayLanguageNotifier extends StateNotifier<DisplayLanguage> {
   DisplayLanguageNotifier() : super(DisplayLanguage.english) {
     _load();
@@ -292,12 +201,6 @@ class DisplayLanguageNotifier extends StateNotifier<DisplayLanguage> {
     await prefs.setInt(_key, lang.index);
   }
 }
-
-// ── Farm statistics (Home and the dashboard share one source) ─────────────────
-final farmStatsProvider = FutureProvider.family<FarmStats, int>((ref, days) async {
-  ref.watch(scanListProvider); // recompute after a scan, delete or clear
-  return ref.watch(databaseServiceProvider).farmStats(days: days);
-});
 
 // ── Health trend (delta health rate: >0.1 improving, <-0.1 worsening) ─────────
 final healthTrendProvider = FutureProvider<double>((ref) async {

@@ -2,7 +2,7 @@
   "models": {
     "efficientnetb3_maize_int8.tflite": {
       "path": "models/exports/efficientnetb3_maize_int8.tflite",
-      "sha256": "31b5a71b83f0ee17ce4e495dd74b13aadfed61542e80812ac9ee7e98be43c090",
+      "sha256": "ebd2d53370f5a41255cd6fa5a09eb1437a17f1d59483b32d8edc6b8b6bfc5953",
       "input": {
         "dtype": "uint8",
         "quantization": [
@@ -19,145 +19,145 @@
       },
       "python": {
         "n": 628,
-        "accuracy": 0.8774,
+        "accuracy": 0.9634,
         "per_class": {
           "NCLB": {
-            "precision": 0.8125,
-            "recall": 0.7558,
-            "f1": 0.7831,
+            "precision": 0.9171,
+            "recall": 0.9651,
+            "f1": 0.9405,
             "support": 172
           },
           "Rust": {
-            "precision": 0.9353,
-            "recall": 0.9592,
-            "f1": 0.9471,
+            "precision": 0.9949,
+            "recall": 0.9898,
+            "f1": 0.9923,
             "support": 196
           },
           "GLS": {
-            "precision": 0.6593,
-            "recall": 0.6977,
-            "f1": 0.678,
+            "precision": 0.9103,
+            "recall": 0.8256,
+            "f1": 0.8659,
             "support": 86
           },
           "Healthy": {
-            "precision": 0.983,
-            "recall": 0.9943,
-            "f1": 0.9886,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
             "support": 174
           }
         },
         "confusion_matrix": [
           [
-            130,
-            10,
-            30,
-            2
-          ],
-          [
+            166,
+            0,
             6,
-            188,
-            1,
-            1
+            0
           ],
           [
-            24,
-            2,
-            60,
+            1,
+            194,
+            1,
+            0
+          ],
+          [
+            14,
+            1,
+            71,
             0
           ],
           [
             0,
-            1,
             0,
-            173
+            0,
+            174
           ]
         ],
         "csv": "data/annotations/labels.csv",
         "split": "test",
-        "git_sha": "4b366974901b3cec1d1a3cc868df9db8cc86fe25",
+        "git_sha": "201f8ec12bd49bb5ff6d4acc8e02b0b636a72008",
         "git_dirty": true,
-        "evaluated_at": "2026-09-23T20:31:46+00:00"
+        "evaluated_at": "2026-12-25T00:49:45+00:00"
       },
       "app": {
         "n": 628,
-        "accuracy": 0.8774,
+        "accuracy": 0.9634,
         "per_class": {
           "NCLB": {
-            "precision": 0.8125,
-            "recall": 0.7558,
-            "f1": 0.7831,
+            "precision": 0.9171,
+            "recall": 0.9651,
+            "f1": 0.9405,
             "support": 172
           },
           "Rust": {
-            "precision": 0.9353,
-            "recall": 0.9592,
-            "f1": 0.9471,
+            "precision": 0.9949,
+            "recall": 0.9898,
+            "f1": 0.9923,
             "support": 196
           },
           "GLS": {
-            "precision": 0.6593,
-            "recall": 0.6977,
-            "f1": 0.678,
+            "precision": 0.9103,
+            "recall": 0.8256,
+            "f1": 0.8659,
             "support": 86
           },
           "Healthy": {
-            "precision": 0.983,
-            "recall": 0.9943,
-            "f1": 0.9886,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
             "support": 174
           }
         },
         "confusion_matrix": [
           [
-            130,
-            10,
-            30,
-            2
-          ],
-          [
+            166,
+            0,
             6,
-            188,
-            1,
-            1
+            0
           ],
           [
-            24,
-            2,
-            60,
+            1,
+            194,
+            1,
+            0
+          ],
+          [
+            14,
+            1,
+            71,
             0
           ],
           [
             0,
-            1,
             0,
-            173
+            0,
+            174
           ]
         ],
         "csv": "data/annotations/labels.csv",
         "split": "test",
-        "git_sha": "4b366974901b3cec1d1a3cc868df9db8cc86fe25",
+        "git_sha": "201f8ec12bd49bb5ff6d4acc8e02b0b636a72008",
         "git_dirty": true,
-        "evaluated_at": "2026-09-23T20:33:06+00:00"
+        "evaluated_at": "2026-12-25T00:51:44+00:00"
       },
       "export": {
         "path": "models/exports/efficientnetb3_maize_int8.tflite",
-        "sha256": "31b5a71b83f0ee17ce4e495dd74b13aadfed61542e80812ac9ee7e98be43c090",
+        "sha256": "ebd2d53370f5a41255cd6fa5a09eb1437a17f1d59483b32d8edc6b8b6bfc5953",
         "precision": "int8",
         "source_keras": {
-          "path": "models/checkpoints/phase1_stage2_best.keras",
-          "sha256": "e6cc64dc5d7d96c0ed90b89a9588849f0e2629b7a6a76dcd3b953b98ae3e2a35"
+          "path": "models/exports/efficientnetb3_maize.keras",
+          "sha256": "ef208a6bca53a48b9e527972ae101bb06390c30cfb2c8513736c7a1f3126e8ca"
         },
-        "exported_at": "2026-09-23T20:25:45+00:00",
+        "exported_at": "2026-12-25T00:33:46+00:00",
         "calibration": {
           "csv": "data/annotations/labels.csv",
           "split": "train",
-          "images": 200
+          "images": 300
         }
       }
     },
     "efficientnetb3_maize_fp16.tflite": {
       "path": "models/exports/efficientnetb3_maize_fp16.tflite",
-      "sha256": "54081d8bc48206305a1121d62c4ce45727adb91bcef65c67fd538b59c0e9320d",
+      "sha256": "c9603cfbdcb4556b788d022d0be0f363e6fc25850c153036ef882fdcba85fc53",
       "input": {
         "dtype": "float32",
         "quantization": [
@@ -174,24 +174,24 @@
       },
       "python": {
         "n": 628,
-        "accuracy": 0.9315,
+        "accuracy": 0.9777,
         "per_class": {
           "NCLB": {
-            "precision": 0.8674,
-            "recall": 0.9128,
-            "f1": 0.8895,
+            "precision": 0.9651,
+            "recall": 0.9651,
+            "f1": 0.9651,
             "support": 172
           },
           "Rust": {
-            "precision": 0.9843,
-            "recall": 0.9592,
-            "f1": 0.9716,
+            "precision": 1.0,
+            "recall": 0.9745,
+            "f1": 0.9871,
             "support": 196
           },
           "GLS": {
-            "precision": 0.8049,
-            "recall": 0.7674,
-            "f1": 0.7857,
+            "precision": 0.9121,
+            "recall": 0.9651,
+            "f1": 0.9379,
             "support": 86
           },
           "Healthy": {
@@ -203,21 +203,21 @@
         },
         "confusion_matrix": [
           [
-            157,
+            166,
             0,
-            15,
+            6,
             0
           ],
           [
-            7,
-            188,
-            1,
-            0
-          ],
-          [
-            17,
             3,
-            66,
+            191,
+            2,
+            0
+          ],
+          [
+            3,
+            0,
+            83,
             0
           ],
           [
@@ -229,30 +229,30 @@
         ],
         "csv": "data/annotations/labels.csv",
         "split": "test",
-        "git_sha": "c26075de18f7c2a699bcf234a08429365186a37b",
+        "git_sha": "201f8ec12bd49bb5ff6d4acc8e02b0b636a72008",
         "git_dirty": true,
-        "evaluated_at": "2026-09-23T20:17:57+00:00"
+        "evaluated_at": "2026-12-25T00:48:40+00:00"
       },
       "app": {
         "n": 628,
-        "accuracy": 0.9315,
+        "accuracy": 0.9777,
         "per_class": {
           "NCLB": {
-            "precision": 0.8674,
-            "recall": 0.9128,
-            "f1": 0.8895,
+            "precision": 0.9651,
+            "recall": 0.9651,
+            "f1": 0.9651,
             "support": 172
           },
           "Rust": {
-            "precision": 0.9843,
-            "recall": 0.9592,
-            "f1": 0.9716,
+            "precision": 1.0,
+            "recall": 0.9745,
+            "f1": 0.9871,
             "support": 196
           },
           "GLS": {
-            "precision": 0.8049,
-            "recall": 0.7674,
-            "f1": 0.7857,
+            "precision": 0.9121,
+            "recall": 0.9651,
+            "f1": 0.9379,
             "support": 86
           },
           "Healthy": {
@@ -264,21 +264,21 @@
         },
         "confusion_matrix": [
           [
-            157,
+            166,
             0,
-            15,
+            6,
             0
           ],
           [
-            7,
-            188,
-            1,
-            0
-          ],
-          [
-            17,
             3,
-            66,
+            191,
+            2,
+            0
+          ],
+          [
+            3,
+            0,
+            83,
             0
           ],
           [
@@ -290,19 +290,78 @@
         ],
         "csv": "data/annotations/labels.csv",
         "split": "test",
-        "git_sha": "c26075de18f7c2a699bcf234a08429365186a37b",
+        "git_sha": "201f8ec12bd49bb5ff6d4acc8e02b0b636a72008",
         "git_dirty": true,
-        "evaluated_at": "2026-09-23T20:18:27+00:00"
+        "evaluated_at": "2026-12-25T00:50:13+00:00"
       },
       "export": {
         "path": "models/exports/efficientnetb3_maize_fp16.tflite",
-        "sha256": "54081d8bc48206305a1121d62c4ce45727adb91bcef65c67fd538b59c0e9320d",
+        "sha256": "c9603cfbdcb4556b788d022d0be0f363e6fc25850c153036ef882fdcba85fc53",
         "precision": "fp16",
         "source_keras": {
-          "path": "models/checkpoints/phase1_stage2_best.keras",
-          "sha256": "e6cc64dc5d7d96c0ed90b89a9588849f0e2629b7a6a76dcd3b953b98ae3e2a35"
+          "path": "models/exports/efficientnetb3_maize.keras",
+          "sha256": "ef208a6bca53a48b9e527972ae101bb06390c30cfb2c8513736c7a1f3126e8ca"
         },
-        "exported_at": "2026-09-23T20:19:49+00:00"
+        "exported_at": "2026-12-25T00:27:22+00:00"
+      }
+    },
+    "efficientnetb3_maize.keras": {
+      "keras": {
+        "n": 628,
+        "accuracy": 0.9793,
+        "tta": false,
+        "per_class": {
+          "NCLB": {
+            "precision": 0.9651,
+            "recall": 0.9651,
+            "f1": 0.9651,
+            "support": 172
+          },
+          "Rust": {
+            "precision": 1.0,
+            "recall": 0.9796,
+            "f1": 0.9897,
+            "support": 196
+          },
+          "GLS": {
+            "precision": 0.9222,
+            "recall": 0.9651,
+            "f1": 0.9432,
+            "support": 86
+          },
+          "Healthy": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 174
+          }
+        },
+        "confusion_matrix": [
+          [
+            166,
+            0,
+            6,
+            0
+          ],
+          [
+            3,
+            192,
+            1,
+            0
+          ],
+          [
+            3,
+            0,
+            83,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            174
+          ]
+        ]
       }
     }
   },

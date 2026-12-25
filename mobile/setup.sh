@@ -173,6 +173,5 @@ echo "    flutter build ios --dart-define-from-file=.env.json   # release iOS ar
 echo "    flutter pub get                                        # after adding packages"
 echo ""
 echo "  .env.json keys:"
-echo "    GROQ_API_KEY     — Groq API key for Llama 3.3 70B agronomic advice"
-echo "    YARNGPT_API_KEY  — YarnGPT key for authentic Yoruba/Igbo/Hausa audio"
+echo "    API_BASE_URL     — address of the MaizeGuard server (see server/README.md)"
 echo "============================================================"
