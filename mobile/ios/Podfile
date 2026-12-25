@@ -26,101 +26,60 @@ flutter_ios_podfile_setup
 
 # GoogleMLKit 6.x ships arm64-device + x86_64-sim slices only.
 # iOS 26 simulator requires arm64-sim, which these pre-built binaries lack.
-# Binary-patch each arm64 object file inside the static archive to change
-# LC_BUILD_VERSION platform from IOS(2) to IOSSIMULATOR(7), then repack.
+# Change LC_BUILD_VERSION platform from IOS(2) to IOSSIMULATOR(7) in the arm64
+# slice, byte for byte. Never unpack the archive: some of its object files share
+# a name, so unpacking loses code and the app crashes when it is called.
 MLKIT_PATCH_PY = <<~PYTHON
-  import sys, struct
+  import struct, sys
 
-  LC_BUILD_VERSION      = 0x32
-  IOS_PLATFORM          = 2
-  IOSSIMULATOR_PLATFORM = 7
+  src, dst = sys.argv[1:]
+  data = bytearray(open(src, 'rb').read())
+  patched = 0
 
-  for path in sys.argv[1:]:
-      with open(path, 'r+b') as f:
-          data = bytearray(f.read())
-      magic = struct.unpack_from('<I', data, 0)[0]
-      if magic != 0xFEEDFACF:
-          continue
-      ncmds     = struct.unpack_from('<I', data, 16)[0]
-      lc_offset = 32
+  def patch_object(at):
+      global patched
+      if struct.unpack_from('<I', data, at)[0] != 0xFEEDFACF:
+          return
+      ncmds, lc = struct.unpack_from('<I', data, at + 16)[0], at + 32
       for _ in range(ncmds):
-          cmd     = struct.unpack_from('<I', data, lc_offset)[0]
-          cmdsize = struct.unpack_from('<I', data, lc_offset + 4)[0]
-          if cmd == LC_BUILD_VERSION:
-              if struct.unpack_from('<I', data, lc_offset + 8)[0] == IOS_PLATFORM:
-                  struct.pack_into('<I', data, lc_offset + 8, IOSSIMULATOR_PLATFORM)
-          lc_offset += cmdsize
-      with open(path, 'wb') as f:
-          f.write(bytes(data))
+          cmd, size, platform = struct.unpack_from('<III', data, lc)
+          if cmd == 0x32 and platform == 2:
+              struct.pack_into('<I', data, lc + 8, 7)
+              patched += 1
+          lc += size
+
+  slices = [(0, len(data))]
+  if struct.unpack_from('>I', data, 0)[0] == 0xCAFEBABE:
+      archs = [struct.unpack_from('>5I', data, 8 + 20 * i)
+               for i in range(struct.unpack_from('>I', data, 4)[0])]
+      slices = [(a[2], a[3]) for a in archs if a[0] == 0x0100000C]
+
+  for start, size in slices:
+      if data[start:start + 8] != b'!<arch>\\n':
+          patch_object(start)
+          continue
+      at = start + 8
+      while at < start + size:
+          name, length = data[at:at + 16], int(data[at + 48:at + 58])
+          extra = int(name[3:]) if name.startswith(b'#1/') else 0
+          if length - extra >= 32:
+              patch_object(at + 60 + extra)
+          at += 60 + length + length % 2
+
+  if patched:
+      open(dst, 'wb').write(data)
 PYTHON
 
 def patch_mlkit_arm64_simulator(installer)
-  py_script = '/tmp/rn_mlkit_patch_sim.py'
-  File.write(py_script, MLKIT_PATCH_PY)
+  Dir.glob("#{installer.sandbox.root}/{MLImage,MLKit*}/Frameworks/*.framework") do |fw|
+    name       = File.basename(fw, '.framework')
+    binary     = "#{fw}/#{name}"
+    device_bin = "#{binary}.device"
+    next unless File.exist?(binary)
 
-  mlkit_pods = %w[
-    MLImage MLKitCommon MLKitTextRecognition
-    MLKitTextRecognitionChinese MLKitTextRecognitionCommon
-    MLKitTextRecognitionDevanagari MLKitTextRecognitionJapanese
-    MLKitTextRecognitionKorean MLKitVision
-  ]
-
-  mlkit_pods.each do |pod_name|
-    fw_dir = "#{installer.sandbox.root}/#{pod_name}/Frameworks"
-    next unless Dir.exist?(fw_dir)
-
-    Dir.glob("#{fw_dir}/*.framework") do |fw|
-      name   = File.basename(fw, '.framework')
-      binary = "#{fw}/#{name}"
-      next unless File.exist?(binary)
-
-      file_type = `file '#{binary}' 2>/dev/null`
-      unless file_type.include?('ar archive') || file_type.include?('Mach-O')
-        next
-      end
-
-      device_bin = "#{binary}.device"
-      sim_bin    = "#{binary}.sim"
-
-      # Preserve original device binary (with platform 2) if not already saved
-      if !File.exist?(device_bin)
-        FileUtils.cp(binary, device_bin)
-      end
-
-      # Generate simulator binary if not already generated
-      if !File.exist?(sim_bin)
-        pid      = Process.pid
-        arm64a   = "/tmp/flutter_mlkit_#{name}_#{pid}_arm64.a"
-        patcha   = "/tmp/flutter_mlkit_#{name}_#{pid}_sim.a"
-        x86a     = "/tmp/flutter_mlkit_#{name}_#{pid}_x86.a"
-        objs_dir = "/tmp/flutter_mlkit_#{name}_#{pid}_objs"
-
-        begin
-          if system("lipo -thin arm64 '#{device_bin}' -output '#{arm64a}' 2>/dev/null")
-            FileUtils.mkdir_p(objs_dir)
-            system("cd '#{objs_dir}' && ar -x '#{arm64a}' 2>/dev/null")
-            obj_files = Dir.glob("#{objs_dir}/*.o")
-
-            unless obj_files.empty?
-              args = obj_files.map { |f| "'#{f}'" }.join(' ')
-              system("python3 '#{py_script}' #{args}")
-              system("xcrun libtool -static -o '#{patcha}' #{args} 2>/dev/null")
-              if File.exist?(patcha)
-                if system("lipo -thin x86_64 '#{device_bin}' -output '#{x86a}' 2>/dev/null") && File.exist?(x86a)
-                  system("lipo -create '#{patcha}' '#{x86a}' -output '#{sim_bin}'")
-                else
-                  FileUtils.cp(patcha, sim_bin)
-                end
-                Pod::UI.puts "  [MLKit-patch] #{name} → arm64-iossim generated ✓"
-              end
-            end
-          end
-        ensure
-          [arm64a, patcha, x86a].each { |f| File.delete(f) rescue nil }
-          FileUtils.rm_rf(objs_dir) rescue nil
-        end
-      end
-    end
+    # Keep the original (platform 2) for real iPhones; switch_mlkit_arch.sh picks one.
+    FileUtils.cp(binary, device_bin) unless File.exist?(device_bin)
+    system('python3', '-c', MLKIT_PATCH_PY, device_bin, "#{binary}.sim", exception: true)
   end
 end
 
