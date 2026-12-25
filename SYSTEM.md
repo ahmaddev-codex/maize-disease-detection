@@ -457,7 +457,8 @@ flutter run --dart-define-from-file=.env.json
 ```
 
 `.env.json` holds one optional value, `API_BASE_URL`: the address of the
-server in `server/`, which holds the Groq and YarnGPT keys. Without it the app
+server in `server/`, which holds the Groq and YarnGPT keys. If it is not given,
+the app uses the live server. If it is empty, the app
 still classifies, and the advice card says it is using the built-in rules. The
 app contains no keys (ADR-003).
 

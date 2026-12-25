@@ -18,7 +18,7 @@ npx wrangler secret put YARNGPT_API_KEY
 npx wrangler deploy                         # prints the address
 ```
 
-Put that address in `mobile/.env.json` as `API_BASE_URL`, then build the app.
+The app uses our live address by default (`mobile/lib/config/app_env.dart`). For another server, put its address in `mobile/.env.json` as `API_BASE_URL`, then build the app.
 
 ## Local
 

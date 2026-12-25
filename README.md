@@ -202,7 +202,7 @@ maize-disease-detection/
 bash mobile/setup.sh --android
 ```
 
-**2. Configure environment** — copy the example and add the server address (optional; without it the app uses its built-in advice and the phone's voice). To run the server, see `server/README.md`:
+**2. Configure environment** — optional: the app already uses the live server. Copy the example only to use another server, or set the address to `""` for the built-in advice and the phone's voice. To run your own server, see `server/README.md`:
 
 ```bash
 cp mobile/.env.json.example mobile/.env.json
