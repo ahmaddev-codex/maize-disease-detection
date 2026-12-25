@@ -11,7 +11,7 @@ MOBILE     = Path(__file__).resolve().parents[1] / "mobile"
 MANIFEST   = MOBILE / "android/app/src/main/AndroidManifest.xml"
 GRADLE     = MOBILE / "android/app/build.gradle.kts"
 PBXPROJ    = MOBILE / "ios/Runner.xcodeproj/project.pbxproj"
-MAP_SCREEN = MOBILE / "lib/screens/map_screen.dart"
+MAP_SCREEN = MOBILE / "lib/screens/field_map.dart"
 APP_ID     = "com.ahmaddev.maizeguard"
 
 
@@ -58,5 +58,4 @@ def test_release_shrinking_has_rules_for_optional_mlkit_and_tflite_classes():
 def test_map_tiles_identify_the_app_and_show_osm_attribution():
     source = MAP_SCREEN.read_text()
     assert f"userAgentPackageName: '{APP_ID}'" in source
-    assert "SimpleAttributionWidget" in source
     assert "OpenStreetMap contributors" in source

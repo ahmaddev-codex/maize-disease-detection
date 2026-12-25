@@ -17,26 +17,27 @@ The quick-run configuration validates the training pipeline — confirming that 
 - Test Accuracy: 27.8%
 - Test Loss: 1.34 (sparse categorical crossentropy)
 
-This result is consistent with random head initialisation and confirms the pipeline is functional without incurring full training cost. It is a pipeline check, not a model result: the figures reported in 4.2.2 come from the full 50-epoch configuration, and the two must not be read as a progression.
+This result is consistent with random head initialisation and confirms the pipeline is functional without incurring full training cost. It is a pipeline check, not a model result: the figures reported in 4.2.2 come from the full configuration, and the two must not be read as a progression.
 
-### 4.2.2 Full Training Results (20+30 Epochs)
+### 4.2.2 Full Training Results
 
-The full configuration trains for 50 epochs in two stages (20 with the backbone frozen, 30 fine-tuning). The targets set in Chapter 1 were ≥90% test accuracy and ≥0.88 per-class F1.
+The full configuration trains in two stages with early stopping: up to 20 epochs with the backbone frozen, then up to 45 epochs of fine-tuning. The reported run stopped after 17 and 38 epochs, and its best validation accuracy was 97.77%, at fine-tuning epoch 23. The curves are in `models/exports/training_curves.png` and the values in `training_history.json`. The targets set in Chapter 1 were ≥90% test accuracy and ≥0.88 per-class F1.
 
 The shipped models are exported from the resulting checkpoint (`models/checkpoints/phase1_stage2_best.keras`) and measured on the held-out test split of 628 images:
 
 | Model | Test accuracy | NCLB F1 | Rust F1 | GLS F1 | Healthy F1 |
 |---|---|---|---|---|---|
-| FP16 TFLite | **97.61%** | 0.960 | 0.987 | 0.936 | 1.000 |
-| INT8 TFLite | 96.82% | 0.948 | 0.987 | 0.901 | 1.000 |
+| Keras source | 97.93% | 0.965 | 0.990 | 0.943 | 1.000 |
+| FP16 TFLite | **97.77%** | 0.965 | 0.987 | 0.938 | 1.000 |
+| INT8 TFLite | 96.34% | 0.941 | 0.992 | 0.866 | 1.000 |
 
-Both accuracy targets are met comfortably by both the FP16 export (97.61%) and the INT8 export (96.82%). The per-class F1 target (≥0.88) is met across all classes for both FP16 (Healthy 1.000, Rust 0.987, NCLB 0.960, GLS 0.936) and INT8 (Healthy 1.000, Rust 0.987, NCLB 0.948, GLS 0.901). GLS remains the most challenging class due to visual similarity to early-stage NCLB lesions (Ramcharan et al., 2017) and smaller class support in the training set.
+The accuracy target is met comfortably by both the FP16 export (97.77%) and the INT8 export (96.34%). The per-class F1 target (≥0.88) is met across all classes for FP16 (Healthy 1.000, Rust 0.987, NCLB 0.965, GLS 0.938). INT8 meets it for Healthy (1.000), Rust (0.992) and NCLB (0.941) but **misses it for GLS (0.866)**. Each image is classified once, as in the application, without test-time augmentation. GLS remains the most challenging class due to visual similarity to early-stage NCLB lesions (Ramcharan et al., 2017) and smaller class support in the training set.
 
 These figures are measured on PlantVillage photographs, which are captured under controlled conditions. They say nothing about accuracy in a Nigerian field, and no field test set has been assembled (Chapter 5).
 
 ### 4.2.3 Class Imbalance Handling
 
-The GLS class (573 training images against 1,306 for Rust, after the duplicate exclusions described below) required explicit imbalance handling. Per-class weights derived from scikit-learn's balanced strategy ensured that misclassifying a GLS leaf incurred a proportionally higher loss contribution than misclassifying a Rust leaf. Post-training confusion matrix analysis confirmed that GLS recall improved compared to an unweighted baseline, with GLS reaching 0.936 F1 under FP16 and 0.901 under INT8.
+The GLS class (573 training images against 1,306 for Rust, after the duplicate exclusions described below) required explicit imbalance handling. Per-class weights derived from scikit-learn's balanced strategy ensured that misclassifying a GLS leaf incurred a proportionally higher loss contribution than misclassifying a Rust leaf. Post-training confusion matrix analysis confirmed that GLS recall improved compared to an unweighted baseline, with GLS reaching 0.938 F1 under FP16 and 0.866 under INT8.
 
 **Duplicate exclusions.** Hashing the dataset found two pairs of byte-identical images filed under conflicting labels (Blight and Gray Leaf Spot). One label in each pair must be wrong, so one copy of each pair was excluded — after inspecting both images — and recorded with its reason in `data/annotations/exclusions.csv`. The label build refuses to write a set in which a byte-identical image still carries two labels. This changed the dataset from 4,188 to 4,186 images and, because the stratified split is drawn from that set, the split itself; all figures in this chapter come from the post-exclusion split.
 
@@ -76,11 +77,11 @@ The architectural motivation stands — variety-specific susceptibility is real 
 
 | Format | Size | Ratio to source |
 |--------|------|-----------------|
-| Source checkpoint (`phase1_stage2_best.keras`) | 140.4 MB | — |
+| Source checkpoint (`phase1_stage2_best.keras`) | 140.6 MB | — |
 | FP16 TFLite | 23.4 MB | 6.0× |
 | INT8 TFLite | 13.5 MB | 10.4× |
 
-Both artefacts are bundled in the application, so inference works on first launch with no download. Both are exported from the same checkpoint, and `metrics.json` records each export's sha256 alongside the sha256 of that checkpoint; re-running the FP16 conversion reproduced the shipped file byte for byte, which is what establishes the link.
+Both artefacts are bundled in the application, so inference works on first launch with no download. Both are exported from the same checkpoint, and `metrics.json` records each export's sha256 alongside the sha256 of the Keras file it was made from, which is what establishes the link.
 
 The bundled models are also the main contributor to an APK of 148.4 MB, against a stated target of 80 MB (NFR-23). That target is currently missed and is tracked as outstanding work.
 
@@ -98,10 +99,10 @@ Post-training INT8 quantisation uses a 300-image calibration set drawn from the 
 
 | Model | Test accuracy | Size |
 |-------|---------------|------|
-| FP16 TFLite | 97.61% | 23.4 MB |
-| INT8 TFLite | 96.82% | 13.5 MB |
+| FP16 TFLite | 97.77% | 23.4 MB |
+| INT8 TFLite | 96.34% | 13.5 MB |
 
-The cost of INT8 post-training quantisation with 300 calibration images is 0.79 accuracy points (97.61% → 96.82%), with INT8 compressing the model from 23.4 MB to 13.5 MB while maintaining an F1 of 0.901 on GLS, 0.948 on NCLB, 0.987 on Rust, and 1.000 on Healthy. Because FP16 achieves 97.61% accuracy, the application loads FP16 first and falls back to INT8 when memory constraints require it (ADR-001).
+The cost of INT8 post-training quantisation with 300 calibration images is 1.43 accuracy points (97.77% → 96.34%), with INT8 compressing the model from 23.4 MB to 13.5 MB at an F1 of 0.866 on GLS, 0.941 on NCLB, 0.992 on Rust, and 1.000 on Healthy. Because FP16 achieves 97.77% accuracy, the application loads FP16 first and falls back to INT8 when memory constraints require it (ADR-001).
 
 ## 4.5 Application Functional Evaluation
 
@@ -329,15 +330,15 @@ MaizeGuard implements a dual-mode theme based on GitHub Primer colour tokens. Th
 | Lebrini & Gotor | 2024 | AI + remote sensing | Multiple | ~91% | No | No | Partial | No | No | No |
 | Mamat et al. | 2022 | CNN + annotation review | Multiple | ~93% | Partial | No | Lab only | No | No | No |
 | Upadhyay et al. | 2025 | DL + CV review | Multiple | ~95% | Partial | Partial | Lab only | No | No | No |
-| **MaizeGuard** | **2026** | **EfficientNetB3 (TFLite FP16)** | **Maize** | **97.61% (PlantVillage test split; no field measurement)** | **Yes** | **Yes** | **No — lab only** | **Yes** | **Diagnosis yes; advice needs a network** | **Yes — Yoruba, Igbo, Hausa (YarnGPT)** |
+| **MaizeGuard** | **2026** | **EfficientNetB3 (TFLite FP16)** | **Maize** | **97.77% (PlantVillage test split; no field measurement)** | **Yes** | **Yes** | **No — lab only** | **Yes** | **Diagnosis yes; advice needs a network** | **Yes — Yoruba, Igbo, Hausa (YarnGPT)** |
 
 Studies reporting the highest accuracy figures evaluate systems on different crops under controlled conditions, and none incorporates seed label metadata or offline operation. Direct cross-study accuracy comparisons are unreliable because the underlying classification tasks differ in crop, disease set, image source, and number of classes; the column is included for orientation, not as a ranking.
 
-MaizeGuard reaches 97.61% on the PlantVillage maize test split — the same dataset used in prior maize-specific studies — and delivers a four-language advisory system with Nigerian-language speech that the compared systems do not. Two qualifications belong with that claim. The figure is a laboratory one: this system has not been validated in the field, so the "field validation" capability is not claimed for it. And the accuracy is the FP16 export's; the INT8 model scores 96.82%.
+MaizeGuard reaches 97.77% on the PlantVillage maize test split — the same dataset used in prior maize-specific studies — and delivers a four-language advisory system with Nigerian-language speech that the compared systems do not. Two qualifications belong with that claim. The figure is a laboratory one: this system has not been validated in the field, so the "field validation" capability is not claimed for it. And the accuracy is the FP16 export's; the INT8 model scores 96.34%.
 
 ## 4.8 Summary of Results
 
-The EfficientNetB3 CNN reaches 97.61% on the held-out PlantVillage test split (628 images) in its FP16 export, with two-stage transfer learning and class-weighted training. INT8 quantisation takes the model from 23.4 MB to 13.5 MB at an accuracy of 96.82%, which is why the application loads FP16 first and treats INT8 as a lightweight fallback. Per-class F1 under FP16 is 1.000 for Healthy, 0.987 for Rust, 0.960 for NCLB and 0.936 for GLS; every figure here is produced by `src/phase4_edge/evaluate_tflite.py` and recorded with the model hashes in `models/exports/metrics.json`. On-device latency and end-to-end scan time have not been benchmarked, so neither is claimed. The multimodal fusion model is reported through its ablation rather than as an accuracy gain (Section 5.1.2). The application runs diagnosis, GPS-tagged disease mapping, filterable scan history and built-in agronomic recommendations without connectivity, and adds a generated advisory — from a single provider, with its source always shown — when the farmer has supplied a key and has a connection.
+The EfficientNetB3 CNN reaches 97.77% on the held-out PlantVillage test split (628 images) in its FP16 export, with two-stage transfer learning and class-weighted training. INT8 quantisation takes the model from 23.4 MB to 13.5 MB at an accuracy of 96.34%, which is why the application loads FP16 first and treats INT8 as a lightweight fallback. Per-class F1 under FP16 is 1.000 for Healthy, 0.987 for Rust, 0.965 for NCLB and 0.938 for GLS; every figure here is produced by `src/phase4_edge/evaluate_tflite.py` and recorded with the model hashes in `models/exports/metrics.json`. On-device latency and end-to-end scan time have not been benchmarked, so neither is claimed. The multimodal fusion model is reported through its ablation rather than as an accuracy gain (Section 5.1.2). The application runs diagnosis, GPS-tagged disease mapping, filterable scan history and built-in agronomic recommendations without connectivity, and adds a generated advisory — from a single provider, with its source always shown — when the farmer has supplied a key and has a connection.
 
 Beyond the core diagnostic pipeline, the application implements a four-language support system (English, Yoruba, Igbo, Hausa) with advice generated directly in the farmer's chosen language and Nigerian-language text-to-speech via the YarnGPT API, falling back to whatever voice the device itself has installed. The unified result screen consolidates diagnosis, built-in recommendations, the generated advisory with its source, the confidence gate and the feedback prompt into a single scrollable view. The confidence gate triggers below 0.60 and offers an immediate retake, and a feedback loop collects correctness assessments to support future model improvement. OCR-extracted seed label fields are presented in editable text fields, allowing farmers to correct recognition errors before they reach the scan record.
 
@@ -347,14 +348,14 @@ Every numeric or capability claim in the abstract and in this chapter is listed 
 
 | Claim | Value | Artefact | How to reproduce |
 |---|---|---|---|
-| FP16 test accuracy | 97.61% | `models/exports/metrics.json` → `models["efficientnetb3_maize_fp16.tflite"]["python"]` | `python -m src.phase4_edge.evaluate_tflite --model models/exports/efficientnetb3_maize_fp16.tflite --mode python app` |
-| INT8 test accuracy | 96.82% | same file, INT8 entry | as above with the INT8 model |
+| FP16 test accuracy | 97.77% | `models/exports/metrics.json` → `models["efficientnetb3_maize_fp16.tflite"]["python"]` | `python -m src.phase4_edge.evaluate_tflite --model models/exports/efficientnetb3_maize_fp16.tflite --mode python app` |
+| INT8 test accuracy | 96.34% | same file, INT8 entry | as above with the INT8 model |
 | Per-class F1 (both models) | see 4.2.2 | `per_class` in each entry | as above |
 | Test split size | 628 images | `dataset.split_sizes` in `metrics.json` | `split_dataframe(load_labels_csv(...))` |
 | Dataset size after exclusions | 4,186 images | `data/annotations/labels.csv`, `exclusions.csv` | `python -m src.phase1_cnn.build_labels --check-duplicates` |
 | Conflicting duplicate pairs | 2 (resolved) | `dataset.duplicates` in `metrics.json` | as above |
 | FP16 / INT8 file sizes | 23.4 MB / 13.5 MB | the files in `models/exports/` | `ls -l models/exports/*.tflite` |
-| Source checkpoint size | 140.4 MB | `models/checkpoints/phase1_stage2_best.keras` | `ls -l` |
+| Source checkpoint size | 140.6 MB | `models/checkpoints/phase1_stage2_best.keras` | `ls -l` |
 | Export provenance (tflite ↔ keras sha256) | recorded | `export.source_keras` in `metrics.json` | `python -m src.phase4_edge.convert_tflite --model models/checkpoints/phase1_stage2_best.keras` |
 | INT8 calibration set | 300 images, training split only | `export.calibration` in `metrics.json` | as above |
 | Release APK size | 148.4 MB (target 80 MB, not met) | `aapt2 dump badging` on the release APK | `flutter build apk --release` then `aapt2 dump badging` |

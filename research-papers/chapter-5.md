@@ -54,7 +54,7 @@ The `PathResolver` service addresses a mobile platform portability challenge tha
 
 5. **Laboratory data only, with no field measurement:** every accuracy figure in this work is measured on a held-out split of PlantVillage photographs. No field-condition test set has been assembled, so the field accuracy of this system is unknown rather than estimated. This is the single largest gap between what is measured and what a farmer would experience.
 
-6. **Gray Leaf Spot remains the weakest class:** under FP16, per-class F1 is 1.00 for Healthy and 0.97 for Rust against 0.79 for GLS (0.68 under INT8). A GLS diagnosis from this system deserves more caution than the headline accuracy implies, and targeted GLS collection remains the highest-value dataset work.
+6. **Gray Leaf Spot remains the weakest class:** under FP16, per-class F1 is 1.00 for Healthy and 0.99 for Rust against 0.94 for GLS (0.87 under INT8). A GLS diagnosis from this system deserves more caution than the headline accuracy implies, and targeted GLS collection remains the highest-value dataset work.
 
 7. **The fusion metadata is synthetic:** no paired dataset exists, so the multimodal extension is reported as an architecture with an ablation rather than as a gain (5.1.2).
 
@@ -92,7 +92,7 @@ This work makes the following original contributions to the domain of precision 
 
 11. **OCR inline correction:** Editable `TextField` widgets pre-filled with OCR extraction output on `OcrScreen`, allowing farmers to correct recognition errors before seed label metadata propagates to the scan record. The corrected controller values — not the raw OCR output — are used when attaching metadata to the next scan.
 
-12. **INT8 TFLite edge model:** An INT8-quantised EfficientNetB3 artefact (13 MB) achieving sub-1% accuracy degradation at 2–4× lower inference latency on ARM hardware, suitable for deployment on Raspberry Pi 4 and entry-level Android smartphones with no network dependency.
+12. **INT8 TFLite edge model:** An INT8-quantised EfficientNetB3 artefact (13 MB) losing 1.4 accuracy points against FP16, with an expected 2–4× lower inference latency on ARM hardware, suitable for deployment on Raspberry Pi 4 and entry-level Android smartphones with no network dependency.
 
 13. **UAV integration pipeline:** A Phase 5 aerial survey pipeline processing drone orthomosaic images with sliding-window inference, generating interactive HTML and static PNG disease heatmaps for field-scale spatial monitoring.
 

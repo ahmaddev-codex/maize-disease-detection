@@ -74,12 +74,12 @@ Training proceeded in two stages, following the standard transfer learning proto
 
 **Stage 1 — Head Training (Frozen Base).** All EfficientNetB3 layers were frozen; only the custom head was trained.
 - Optimiser: AdamW (learning rate: 1×10⁻³, weight decay: 1×10⁻⁴)
-- Epochs: 20
-- Callbacks: `EarlyStopping` (patience=8), `ReduceLROnPlateau` (factor=0.4, patience=4)
+- Epochs: up to 20 (stopped after 17)
+- Both stages: label smoothing 0.05; MixUp or CutMix on a quarter of the batches; `EarlyStopping` on validation accuracy (patience=15, best weights restored); `ReduceLROnPlateau` on validation loss (factor=0.3, patience=7)
 
-**Stage 2 — Fine-Tuning (Partial Unfreeze).** The top EfficientNetB3 layers (from index 100 onward) were unfrozen to allow domain-specific adaptation of higher-level feature representations. A Keras 3 compatibility issue required saving Stage 1 weights, rebuilding a fresh model, loading the weights, then recompiling — this worked around an Adam optimiser slot variable shape mismatch that arose when freezing and unfreezing an already-compiled model.
-- Optimiser: AdamW (learning rate: 1×10⁻⁵, weight decay: 1×10⁻⁴)
-- Epochs: 30
+**Stage 2 — Fine-Tuning (Partial Unfreeze).** The EfficientNetB3 layers from index 20 onward were unfrozen, except batch normalisation, to allow domain-specific adaptation of the feature representations. A Keras 3 compatibility issue required saving Stage 1 weights, rebuilding a fresh model, loading the weights, then recompiling — this worked around an Adam optimiser slot variable shape mismatch that arose when freezing and unfreezing an already-compiled model.
+- Optimiser: AdamW (learning rate: 2.5×10⁻⁵, weight decay: 1×10⁻⁵)
+- Epochs: up to 45 (stopped after 38; best at 23)
 
 The lower learning rate in Stage 2 prevents catastrophic forgetting of pretrained ImageNet representations by keeping weight updates small during domain adaptation.
 
