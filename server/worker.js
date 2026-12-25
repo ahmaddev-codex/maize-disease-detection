@@ -34,10 +34,14 @@ const VARIETIES = [
 ];
 
 // Each language and the YarnGPT voice that reads it.
-const VOICES = { English: 'Jude', Yoruba: 'Idera', Igbo: 'Chinenye', Hausa: 'Zainab' };
+const VOICES = { English: 'jude', Yoruba: 'idera', Igbo: 'chinenye', Hausa: 'zainab' };
 
 // Tried in order. The test checks each id against the recorded Groq model list.
 const GROQ_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'llama-3.3-70b-versatile'];
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+const YARNGPT = 'https://api.yarngpt.ai/api/v1';
 
 const MAX_BODY = 8000;
 const MAX_SPEECH = 2000; // characters
@@ -105,7 +109,7 @@ async function hash(text) {
 
 /** Counts one paid call, or refuses it once the day's limit is used up. */
 async function spend(env) {
-  const key = `calls:${new Date().toISOString().slice(0, 10)}`;
+  const key = `calls:${today()}`;
   const used = Number((await env.CACHE.get(key)) ?? 0);
   if (used >= Number(env.DAILY_LIMIT ?? DEFAULT_DAILY_LIMIT)) {
     throw new HttpError(503, 'daily limit reached');
@@ -185,19 +189,41 @@ async function speech(body, env) {
   if (cached) return new Response(cached, { headers });
 
   await spend(env);
-  const response = await fetch('https://yarngpt.ai/api/v1/tts', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.YARNGPT_API_KEY}` },
-    body: JSON.stringify({ text, voice, response_format: 'mp3' }),
-    signal: AbortSignal.timeout(28000), // the app gives up after 30 s
-  });
-  if (!response.ok) {
-    console.error(`YarnGPT: ${response.status}`);
-    throw new HttpError(502, 'voice is not available');
-  }
-  const audio = await response.arrayBuffer();
+  const audio = await synthesise(text, voice, key, env);
   await env.CACHE.put(key, audio, { expirationTtl: CACHE_TTL });
   return new Response(audio, { headers });
+}
+
+// YarnGPT works as a job: start it, ask until it is done, then fetch the file.
+async function synthesise(text, voice, key, env) {
+  const signal = AbortSignal.timeout(28000); // the app gives up after 30 s
+  const auth = { Authorization: `Bearer ${env.YARNGPT_API_KEY}` };
+  const call = async (url, options = {}) => {
+    const response = await fetch(url, { ...options, signal });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response;
+  };
+  try {
+    let job = await (
+      await call(`${YARNGPT}/tts`, {
+        method: 'POST',
+        // Same text, same day, same job: a retry after a timeout is not charged twice. At most 64 characters.
+        headers: { ...auth, 'Content-Type': 'application/json', 'Idempotency-Key': await hash(`${key}:${today()}`) },
+        body: JSON.stringify({ text, voice, output_format: 'mp3' }),
+      })
+    ).json();
+    const id = job.job_id;
+    while (!job.audio_url) {
+      if (job.status !== 'queued' && job.status !== 'processing') throw new Error(`job ${job.status}`);
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      signal.throwIfAborted();
+      job = await (await call(`${YARNGPT}/status/${id}`, { headers: auth })).json();
+    }
+    return await (await call(job.audio_url)).arrayBuffer(); // signed link, so no key is sent
+  } catch (error) {
+    console.error(`YarnGPT: ${error}`);
+    throw new HttpError(502, 'voice is not available');
+  }
 }
 
 const ROUTES = { '/advice': advice, '/speech': speech };

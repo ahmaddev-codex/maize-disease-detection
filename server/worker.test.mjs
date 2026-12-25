@@ -11,7 +11,7 @@ beforeEach(() => {
   calls = [];
   upstream = () => Response.json({ choices: [{ message: { content: 'Look for a triazole.' } }] });
   globalThis.fetch = async (url, init) => {
-    calls.push({ url, body: JSON.parse(init.body), auth: init.headers.Authorization });
+    calls.push({ url, body: init.body && JSON.parse(init.body), auth: init.headers?.Authorization, headers: init.headers });
     return upstream(calls.length);
   };
   console.error = () => {};
@@ -107,14 +107,26 @@ test("the model's private reasoning is never sent as advice", async () => {
 });
 
 test('speech uses the voice of its language and is cached', async () => {
-  upstream = () => new Response(new Uint8Array([1, 2, 3]));
+  const job = { job_id: 'j1', status: 'queued' };
+  const done = { job_id: 'j1', status: 'completed', audio_url: 'https://files.example/a.mp3' };
+  upstream = (n) =>
+    [Response.json(job, { status: 202 }), Response.json(done), new Response(new Uint8Array([1, 2, 3]))][n - 1];
   const first = await post('/speech', { text: 'Sannu', language: 'Hausa' });
   assert.equal(first.headers.get('Content-Type'), 'audio/mpeg');
   assert.equal((await first.arrayBuffer()).byteLength, 3);
   assert.equal((await (await post('/speech', { text: 'Sannu', language: 'Hausa' })).arrayBuffer()).byteLength, 3);
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].body.voice, 'Zainab');
+  assert.equal(calls.length, 3);
+  assert.equal(calls[0].body.voice, 'zainab');
   assert.equal(calls[0].auth, 'Bearer yarn-secret');
+  assert.equal(calls[2].auth, undefined);
+  assert.match(calls[0].headers['Idempotency-Key'], /^.{1,64}$/);
+});
+
+test('a failed speech job is an error, not an endless wait', async () => {
+  upstream = (n) =>
+    n === 1 ? Response.json({ job_id: 'j1', status: 'queued' }) : Response.json({ job_id: 'j1', status: 'failed' });
+  assert.equal((await post('/speech', { text: 'Sannu', language: 'Hausa' })).status, 502);
+  assert.equal(calls.length, 2);
 });
 
 test('prompts name the right chemistry, no wrong product and no dose (T25)', () => {
